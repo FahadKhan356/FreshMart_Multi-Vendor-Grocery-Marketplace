@@ -69,14 +69,6 @@ export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps
               <span>Login as {primaryRequiredRole.toUpperCase()}</span>
             </Link>
 
-            <button
-              onClick={() => switchRole(primaryRequiredRole)}
-              className="w-full py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Instant Demo Switch ({primaryRequiredRole.toUpperCase()})</span>
-            </button>
-
             <Link
               href="/"
               className="block text-xs text-slate-400 hover:text-white pt-2 font-semibold"

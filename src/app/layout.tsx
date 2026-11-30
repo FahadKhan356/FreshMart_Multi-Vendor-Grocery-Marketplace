@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { RoleSwitcher } from "@/components/shared/RoleSwitcher";
 
 export const metadata: Metadata = {
   title: "FreshMart - Multi-Vendor Grocery Marketplace",
@@ -24,8 +23,6 @@ export default function RootLayout({
       </head>
       <body className="font-sans min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased">
         {children}
-        {/* Floating persistent role switcher to test and jump across Customer, Vendor, Admin, and Courier roles */}
-        <RoleSwitcher />
       </body>
     </html>
   );
