@@ -81,7 +81,7 @@ function setRoleCookies(user: AuthUser | null) {
 export const useAuthStore = create<AuthStore>()(
   persist(
     (set) => ({
-      user: DEMO_ROLE_USERS.customer,
+      user: null,
 
       setUser: (user) => {
         setRoleCookies(user);
@@ -150,7 +150,7 @@ export const useAuthStore = create<AuthStore>()(
       },
     }),
     {
-      name: "freshmart_auth_session_v1",
+      name: "freshmart_auth_session_v2",
       storage: createJSONStorage(() =>
         typeof window !== "undefined"
           ? localStorage
