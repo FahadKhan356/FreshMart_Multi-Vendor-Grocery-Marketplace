@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/authStore";
 import { UserRole } from "@/lib/validations/auth";
-import { ShieldAlert, Lock, ArrowRight, UserCheck } from "lucide-react";
+import { ShieldAlert, Lock, ArrowRight, UserCheck, LogIn } from "lucide-react";
 
 interface RoleGuardProps {
   allowedRoles: UserRole[];
@@ -50,7 +50,7 @@ export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps
             <p className="text-xs text-slate-400 leading-relaxed">
               You are currently signed in as{" "}
               <span className="font-bold text-white">
-                {user ? `${user.fullName} (${user.role.toUpperCase()})` : "Guest"}
+                {user ? `${user.fullName} (${user.role.toUpperCase()})` : "Guest / Not Logged In"}
               </span>
               . Accessing the {portalName} requires{" "}
               <span className="font-bold text-emerald-400">
@@ -61,21 +61,21 @@ export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps
           </div>
 
           <div className="space-y-3 pt-2">
-            <button
-              onClick={() => switchRole(primaryRequiredRole)}
+            <Link
+              href={`/login?role=${primaryRequiredRole}&redirect=/${primaryRequiredRole}`}
               className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all"
             >
-              <UserCheck className="w-4 h-4" />
-              <span>Switch & Authenticate as {primaryRequiredRole.toUpperCase()}</span>
-            </button>
+              <LogIn className="w-4 h-4" />
+              <span>Login as {primaryRequiredRole.toUpperCase()}</span>
+            </Link>
 
-            <Link
-              href="/login"
+            <button
+              onClick={() => switchRole(primaryRequiredRole)}
               className="w-full py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
             >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Sign In with Different Account</span>
-            </Link>
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Instant Demo Switch ({primaryRequiredRole.toUpperCase()})</span>
+            </button>
 
             <Link
               href="/"

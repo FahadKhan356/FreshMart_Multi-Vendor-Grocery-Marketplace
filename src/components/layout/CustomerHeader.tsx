@@ -16,6 +16,7 @@ import {
   Check,
   ArrowRight,
   Loader2,
+  User,
 } from "lucide-react";
 import { CATEGORIES, type Category, type Product, type Store as StoreType } from "@/data/mockData";
 import { getLiveCategories, getLiveStores } from "@/lib/data/supabaseData";
@@ -53,9 +54,12 @@ export function CustomerHeader() {
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const addressBoxRef = useRef<HTMLDivElement>(null);
 
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const userBoxRef = useRef<HTMLDivElement>(null);
+
   const cartItems = useCartStore((s) => s.items);
   const getTotal = useCartStore((s) => s.getTotal);
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const role = user?.role || "customer";
 
   useEffect(() => {
@@ -106,6 +110,9 @@ export function CustomerHeader() {
       }
       if (addressBoxRef.current && !addressBoxRef.current.contains(e.target as Node)) {
         setAddressDropdownOpen(false);
+      }
+      if (userBoxRef.current && !userBoxRef.current.contains(e.target as Node)) {
+        setUserDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", onClick);
@@ -433,25 +440,125 @@ export function CustomerHeader() {
               <span className="font-extrabold px-1.5 py-0.5 rounded bg-fresh-700/60">${cartTotal.toFixed(2)}</span>
             </Link>
 
-            {/* Account Icon */}
-            <Link
-              href="/account"
-              className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 transition-colors text-slate-700"
-            >
-              <div className="w-8 h-8 rounded-full bg-fresh-100 text-fresh-800 flex items-center justify-center font-bold text-xs overflow-hidden">
-                {initials}
-              </div>
-              <div className="hidden xl:flex flex-col text-left">
-                <span className="text-xs font-bold text-slate-800 leading-none">
-                  {firstName}
-                </span>
-                {mounted && role !== "customer" && (
-                  <span className="text-[10px] font-extrabold text-fresh-600 uppercase tracking-wider leading-none mt-0.5">
-                    {role}
+            {/* Account / User Menu */}
+            <div className="relative" ref={userBoxRef}>
+              <button
+                type="button"
+                onClick={() => setUserDropdownOpen((v) => !v)}
+                className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 transition-colors text-slate-700"
+              >
+                <div className="w-8 h-8 rounded-full bg-fresh-100 text-fresh-800 flex items-center justify-center font-bold text-xs overflow-hidden">
+                  {user ? initials : <User className="w-4 h-4 text-slate-600" />}
+                </div>
+                <div className="hidden xl:flex flex-col text-left">
+                  <span className="text-xs font-bold text-slate-800 leading-none">
+                    {user ? firstName : "Sign In"}
                   </span>
-                )}
-              </div>
-            </Link>
+                  {mounted && role !== "customer" && user && (
+                    <span className="text-[10px] font-extrabold text-fresh-600 uppercase tracking-wider leading-none mt-0.5">
+                      {role}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${userDropdownOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {userDropdownOpen && (
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-2 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+                  {user ? (
+                    <>
+                      <div className="p-3 bg-slate-50 rounded-xl mb-1 border border-slate-100">
+                        <p className="font-extrabold text-slate-900 truncate">{user.fullName}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+                        <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md bg-fresh-100 text-fresh-700 font-extrabold text-[10px] uppercase">
+                          Role: {user.role}
+                        </span>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <Link
+                          href="/account"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-semibold"
+                        >
+                          <span>Customer Account</span>
+                          <ArrowRight className="w-3 h-3 text-slate-400" />
+                        </Link>
+                        {user.role === "vendor" && (
+                          <Link
+                            href="/vendor"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center justify-between px-3 py-2 rounded-lg bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-bold"
+                          >
+                            <span>Vendor Dashboard</span>
+                            <ArrowRight className="w-3 h-3 text-blue-500" />
+                          </Link>
+                        )}
+                        {user.role === "admin" && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center justify-between px-3 py-2 rounded-lg bg-purple-50/70 hover:bg-purple-100 text-purple-700 font-bold"
+                          >
+                            <span>Super-Admin Portal</span>
+                            <ArrowRight className="w-3 h-3 text-purple-500" />
+                          </Link>
+                        )}
+                        {user.role === "courier" && (
+                          <Link
+                            href="/courier"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center justify-between px-3 py-2 rounded-lg bg-amber-50/70 hover:bg-amber-100 text-amber-700 font-bold"
+                          >
+                            <span>Courier Partner App</span>
+                            <ArrowRight className="w-3 h-3 text-amber-500" />
+                          </Link>
+                        )}
+                        <Link
+                          href="/refunds"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-semibold"
+                        >
+                          <span>Refund Guarantee</span>
+                          <ArrowRight className="w-3 h-3 text-slate-400" />
+                        </Link>
+                      </div>
+
+                      <div className="pt-2 mt-1 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            logout();
+                            setUserDropdownOpen(false);
+                            router.push("/login");
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-bold transition-colors"
+                        >
+                          Sign Out
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-1">
+                      <Link
+                        href="/login"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="block w-full text-center py-2.5 rounded-xl bg-fresh-600 hover:bg-fresh-700 text-white font-bold text-xs shadow-md shadow-fresh-600/20"
+                      >
+                        Sign In
+                      </Link>
+                      <Link
+                        href="/register"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="block w-full text-center py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-bold text-xs"
+                      >
+                        Create Account
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

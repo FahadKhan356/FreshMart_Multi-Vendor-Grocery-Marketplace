@@ -51,6 +51,19 @@ interface AuthStore {
   user: AuthUser | null;
   setUser: (user: AuthUser | null) => void;
   switchRole: (role: UserRole) => void;
+  loginWithCredentials: (
+    email: string,
+    password: string,
+    roleHint?: UserRole
+  ) => Promise<{ success: boolean; user?: AuthUser; error?: string }>;
+  registerUser: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    phone?: string;
+    storeName?: string;
+  }) => Promise<{ success: boolean; user?: AuthUser; error?: string }>;
   logout: () => void;
 }
 
@@ -79,6 +92,56 @@ export const useAuthStore = create<AuthStore>()(
         const targetUser = DEMO_ROLE_USERS[role];
         setRoleCookies(targetUser);
         set({ user: targetUser });
+      },
+
+      loginWithCredentials: async (email, password, roleHint) => {
+        const normalizedEmail = email.trim().toLowerCase();
+        
+        // 1. Check matching demo/seeded accounts
+        const foundRole = (Object.keys(DEMO_ROLE_USERS) as UserRole[]).find((r) => {
+          return DEMO_ROLE_USERS[r].email.toLowerCase() === normalizedEmail;
+        });
+
+        if (foundRole) {
+          const authUser = DEMO_ROLE_USERS[foundRole];
+          setRoleCookies(authUser);
+          set({ user: authUser });
+          return { success: true, user: authUser };
+        }
+
+        // 2. Allow roleHint login if valid email provided
+        if (roleHint && DEMO_ROLE_USERS[roleHint]) {
+          const baseUser = DEMO_ROLE_USERS[roleHint];
+          const customUser: AuthUser = {
+            ...baseUser,
+            email: normalizedEmail,
+          };
+          setRoleCookies(customUser);
+          set({ user: customUser });
+          return { success: true, user: customUser };
+        }
+
+        return {
+          success: false,
+          error: "Account not found. Please use a registered account or select the role.",
+        };
+      },
+
+      registerUser: async (payload) => {
+        const id = `usr-${Date.now()}`;
+        const newUser: AuthUser = {
+          id,
+          email: payload.email.trim().toLowerCase(),
+          fullName: payload.fullName.trim(),
+          role: payload.role,
+          phone: payload.phone || "(555) 000-0000",
+          storeName: payload.storeName,
+          storeId: payload.role === "vendor" ? `store-${Date.now()}` : undefined,
+        };
+
+        setRoleCookies(newUser);
+        set({ user: newUser });
+        return { success: true, user: newUser };
       },
 
       logout: () => {
