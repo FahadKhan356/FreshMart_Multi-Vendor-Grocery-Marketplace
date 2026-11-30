@@ -33,10 +33,10 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // 5. Protect Customer Account
-  if (pathname.startsWith("/account")) {
+  // 5. Protect Customer Account, Checkout & Refunds
+  if (pathname.startsWith("/account") || pathname.startsWith("/checkout") || pathname.startsWith("/refunds")) {
     if (!roleCookie) {
-      return NextResponse.redirect(new URL("/login?role=customer&redirect=/account", request.url));
+      return NextResponse.redirect(new URL(`/login?role=customer&redirect=${encodeURIComponent(pathname)}`, request.url));
     }
   }
 
@@ -50,5 +50,7 @@ export const config = {
     "/vendor/:path*",
     "/courier/:path*",
     "/account/:path*",
+    "/checkout/:path*",
+    "/refunds/:path*",
   ],
 };

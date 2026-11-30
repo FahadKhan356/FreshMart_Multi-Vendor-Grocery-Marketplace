@@ -1,6 +1,14 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
+// Clean up any legacy mock cart caches from previous demo versions
+if (typeof window !== "undefined") {
+  try {
+    localStorage.removeItem("freshmart_cart_storage");
+    localStorage.removeItem("freshmart_cart_storage_v2");
+  } catch {}
+}
+
 export interface CartItem {
   id: string;
   name: string;
@@ -56,6 +64,14 @@ interface CartStore {
   getDiscountAmount: () => number;
   getTotal: () => number;
   getStoreGroups: () => StoreGroup[];
+}
+
+if (typeof window !== "undefined") {
+  try {
+    // Purge legacy storage keys that previously held demo mock items
+    localStorage.removeItem("freshmart_cart_storage");
+    localStorage.removeItem("freshmart_cart_storage_v2");
+  } catch {}
 }
 
 export const useCartStore = create<CartStore>()(
@@ -175,7 +191,7 @@ export const useCartStore = create<CartStore>()(
       },
     }),
     {
-      name: "freshmart_cart_storage",
+      name: "freshmart_cart_storage_v3",
       storage: createJSONStorage(() =>
         typeof window !== "undefined"
           ? localStorage

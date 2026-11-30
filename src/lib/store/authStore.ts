@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { UserRole } from "@/lib/validations/auth";
+import { useCartStore } from "./cartStore";
 
 export type { UserRole };
 
@@ -146,6 +147,16 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         setRoleCookies(null);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.removeItem("freshmart_cart_storage");
+            localStorage.removeItem("freshmart_cart_storage_v2");
+            localStorage.removeItem("freshmart_cart_storage_v3");
+          } catch {}
+        }
+        try {
+          useCartStore.getState().clearCart();
+        } catch {}
         set({ user: null });
       },
     }),

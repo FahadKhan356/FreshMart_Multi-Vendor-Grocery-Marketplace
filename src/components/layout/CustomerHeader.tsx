@@ -151,8 +151,8 @@ export function CustomerHeader() {
       ? "All Stores"
       : stores.find((s) => s.id === selectedStoreId)?.name || "Store";
 
-  const cartCount = mounted ? cartItems.reduce((acc, i) => acc + i.quantity, 0) : 0;
-  const cartTotal = mounted ? getTotal() : 0;
+  const cartCount = mounted && user ? cartItems.reduce((acc, i) => acc + i.quantity, 0) : 0;
+  const cartTotal = mounted && user ? getTotal() : 0;
 
   const initials =
     mounted && user?.fullName

@@ -6,6 +6,7 @@ import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { formatPrice } from "@/lib/utils";
 import { useCartStore } from "@/lib/store/cartStore";
+import { useAuthStore } from "@/lib/store/authStore";
 import { validateCouponAction } from "@/lib/actions/customer";
 import {
   Trash2,
@@ -27,6 +28,7 @@ export default function CartPage() {
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
 
+  const { user } = useAuthStore();
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
@@ -116,13 +118,23 @@ export default function CartPage() {
               <p className="text-xs text-slate-500">
                 Explore local organic farms and artisanal bakeries to add fresh groceries to your cart.
               </p>
-              <Link
-                href="/catalog"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-fresh-600 text-white font-bold text-xs shadow-md shadow-fresh-600/20 hover:bg-fresh-700 transition-all"
-              >
-                <span>Browse Grocery Departments</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <Link
+                  href="/catalog"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-fresh-600 text-white font-bold text-xs shadow-md shadow-fresh-600/20 hover:bg-fresh-700 transition-all"
+                >
+                  <span>Browse Grocery Departments</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                {mounted && !user && (
+                  <Link
+                    href="/login?role=customer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold text-xs transition-all"
+                  >
+                    <span>Sign In to Account</span>
+                  </Link>
+                )}
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -319,14 +331,32 @@ export default function CartPage() {
                   )}
                 </div>
 
+                {/* Guest Warning */}
+                {mounted && !user && (
+                  <div className="p-3 bg-amber-50 border border-amber-200/80 rounded-2xl text-[11px] text-amber-800 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Please sign in to your customer account to place this order.</span>
+                  </div>
+                )}
+
                 {/* Checkout CTA */}
-                <Link
-                  href="/checkout"
-                  className="w-full py-4 rounded-2xl bg-fresh-600 hover:bg-fresh-700 text-white font-bold text-sm shadow-lg shadow-fresh-600/30 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-95"
-                >
-                  <span>Proceed to Express Checkout</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+                {mounted && !user ? (
+                  <Link
+                    href="/login?role=customer&redirect=/checkout"
+                    className="w-full py-4 rounded-2xl bg-fresh-600 hover:bg-fresh-700 text-white font-bold text-sm shadow-lg shadow-fresh-600/30 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-95"
+                  >
+                    <span>Sign In to Express Checkout</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                ) : (
+                  <Link
+                    href="/checkout"
+                    className="w-full py-4 rounded-2xl bg-fresh-600 hover:bg-fresh-700 text-white font-bold text-sm shadow-lg shadow-fresh-600/30 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-95"
+                  >
+                    <span>Proceed to Express Checkout</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                )}
 
                 <p className="text-[11px] text-center text-slate-400">
                   Backed by FreshMart&apos;s 100% Guaranteed Freshness Policy.

@@ -62,7 +62,10 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (!user) {
+      window.location.href = "/login?role=customer&redirect=/checkout";
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!user?.id) return;
