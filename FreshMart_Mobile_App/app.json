@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "FreshMart",
+    "slug": "freshmart-customer-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "freshmart",
+    "splash": {
+      "backgroundColor": "#16a34a"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.freshmart.customer"
+    },
+    "android": {
+      "package": "com.freshmart.customer",
+      "adaptiveIcon": {
+        "backgroundColor": "#16a34a"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow FreshMart to access your photos to attach produce evidence for Freshness Guarantee claims.",
+          "cameraPermission": "Allow FreshMart to use your camera to snap produce evidence for Freshness Guarantee claims."
+        }
+      ]
+    ]
+  }
+}

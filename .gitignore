@@ -5,3 +5,8 @@ dist/
 *.log
 .env
 .env.local
+.expo/
+FreshMart_Mobile_App/.expo/
+FreshMart_Mobile_App/node_modules/
+FreshMart_Mobile_App/dist/
+FreshMart_Mobile_App/web-build/
