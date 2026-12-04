@@ -2,19 +2,99 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { Home, LayoutGrid, Store, ShoppingBasket, User } from "lucide-react-native";
+import { MainTabParamList, RootStackParamList } from "../types";
 import { useAuthStore } from "../store/authStore";
+import { useCartStore } from "../store/cartStore";
 import { LoginScreen } from "../screens/LoginScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
+import { HomeScreen } from "../screens/HomeScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
-function PlaceholderScreen() {
+function PlaceholderScreen({ route }: any) {
   return (
     <View style={styles.placeholder}>
-      <Text style={styles.text}>FreshMart Customer Hub</Text>
+      <Text style={styles.text}>{route?.name || "FreshMart"}</Text>
     </View>
+  );
+}
+
+function MainTabs() {
+  const user = useAuthStore((s) => s.user);
+  const cartItems = useCartStore((s) => s.items);
+  const cartCount = user ? cartItems.reduce((sum, i) => sum + i.quantity, 0) : 0;
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: COLORS.fresh[600],
+        tabBarInactiveTintColor: COLORS.slate[400],
+        tabBarLabelStyle: {
+          fontFamily: FONTS.bold,
+          fontSize: 10.5,
+          marginBottom: 4,
+        },
+        tabBarStyle: {
+          backgroundColor: COLORS.white,
+          borderTopColor: COLORS.slate[200],
+          height: 64,
+          paddingTop: 6,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="HomeTab"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: "Home",
+          tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="CatalogTab"
+        component={PlaceholderScreen}
+        options={{
+          tabBarLabel: "Aisles",
+          tabBarIcon: ({ color, size }) => <LayoutGrid size={size - 2} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="StoresTab"
+        component={PlaceholderScreen}
+        options={{
+          tabBarLabel: "Stores",
+          tabBarIcon: ({ color, size }) => <Store size={size - 2} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="CartTab"
+        component={PlaceholderScreen}
+        options={{
+          tabBarLabel: "Cart",
+          tabBarBadge: cartCount > 0 ? cartCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: COLORS.fresh[600],
+            color: COLORS.white,
+            fontFamily: FONTS.extrabold,
+            fontSize: 10,
+          },
+          tabBarIcon: ({ color, size }) => <ShoppingBasket size={size - 2} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="AccountTab"
+        component={PlaceholderScreen}
+        options={{
+          tabBarLabel: "Account",
+          tabBarIcon: ({ color, size }) => <User size={size - 2} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
   );
 }
 
@@ -25,11 +105,20 @@ export function AppNavigator() {
     <NavigationContainer>
       <Stack.Navigator
         initialRouteName={user ? "MainTabs" : "Login"}
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.slate[50] } }}
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: COLORS.slate[50] },
+        }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
-        <Stack.Screen name="MainTabs" component={PlaceholderScreen} />
+        <Stack.Screen name="MainTabs" component={MainTabs} />
+        <Stack.Screen name="Search" component={PlaceholderScreen} />
+        <Stack.Screen name="StoreDetail" component={PlaceholderScreen} />
+        <Stack.Screen name="ProductDetail" component={PlaceholderScreen} />
+        <Stack.Screen name="Checkout" component={PlaceholderScreen} />
+        <Stack.Screen name="OrderSuccess" component={PlaceholderScreen} />
+        <Stack.Screen name="Refunds" component={PlaceholderScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
