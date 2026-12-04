@@ -12,6 +12,7 @@ import { RegisterScreen } from "../screens/RegisterScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
 import { CatalogScreen } from "../screens/CatalogScreen";
+import { StoresScreen } from "../screens/StoresScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -67,7 +68,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="StoresTab"
-        component={PlaceholderScreen}
+        component={StoresScreen}
         options={{
           tabBarLabel: "Stores",
           tabBarIcon: ({ color, size }) => <Store size={size - 2} color={color} />,
