@@ -14,6 +14,7 @@ import { SearchScreen } from "../screens/SearchScreen";
 import { CatalogScreen } from "../screens/CatalogScreen";
 import { StoresScreen } from "../screens/StoresScreen";
 import { StoreDetailScreen } from "../screens/StoreDetailScreen";
+import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -119,7 +120,7 @@ export function AppNavigator() {
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="Search" component={SearchScreen} />
         <Stack.Screen name="StoreDetail" component={StoreDetailScreen} />
-        <Stack.Screen name="ProductDetail" component={PlaceholderScreen} />
+        <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
         <Stack.Screen name="Checkout" component={PlaceholderScreen} />
         <Stack.Screen name="OrderSuccess" component={PlaceholderScreen} />
         <Stack.Screen name="Refunds" component={PlaceholderScreen} />
