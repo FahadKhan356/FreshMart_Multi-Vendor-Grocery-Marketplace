@@ -10,6 +10,7 @@ import { useCartStore } from "../store/cartStore";
 import { LoginScreen } from "../screens/LoginScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { SearchScreen } from "../screens/SearchScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -113,7 +114,7 @@ export function AppNavigator() {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen name="Search" component={PlaceholderScreen} />
+        <Stack.Screen name="Search" component={SearchScreen} />
         <Stack.Screen name="StoreDetail" component={PlaceholderScreen} />
         <Stack.Screen name="ProductDetail" component={PlaceholderScreen} />
         <Stack.Screen name="Checkout" component={PlaceholderScreen} />
