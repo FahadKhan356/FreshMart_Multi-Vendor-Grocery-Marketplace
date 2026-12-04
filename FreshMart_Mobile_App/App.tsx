@@ -11,7 +11,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { COLORS } from "./src/theme/theme";
-import { BrandLogo } from "./src/components/BrandLogo";
+import { AppNavigator } from "./src/navigation/AppNavigator";
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -33,9 +33,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <View style={styles.splash}>
-        <BrandLogo size="lg" />
-      </View>
+      <AppNavigator />
     </SafeAreaProvider>
   );
 }
