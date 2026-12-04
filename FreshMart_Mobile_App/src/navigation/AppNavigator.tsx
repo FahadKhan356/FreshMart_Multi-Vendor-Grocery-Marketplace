@@ -18,6 +18,7 @@ import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { CartScreen } from "../screens/CartScreen";
 import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { OrderSuccessScreen } from "../screens/OrderSuccessScreen";
+import { AccountScreen } from "../screens/AccountScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -96,7 +97,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="AccountTab"
-        component={PlaceholderScreen}
+        component={AccountScreen}
         options={{
           tabBarLabel: "Account",
           tabBarIcon: ({ color, size }) => <User size={size - 2} color={color} />,
