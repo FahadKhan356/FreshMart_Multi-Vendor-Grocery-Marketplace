@@ -1,5 +1,4 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -19,18 +18,11 @@ import { CartScreen } from "../screens/CartScreen";
 import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { OrderSuccessScreen } from "../screens/OrderSuccessScreen";
 import { AccountScreen } from "../screens/AccountScreen";
+import { RefundsScreen } from "../screens/RefundsScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
-
-function PlaceholderScreen({ route }: any) {
-  return (
-    <View style={styles.placeholder}>
-      <Text style={styles.text}>{route?.name || "FreshMart"}</Text>
-    </View>
-  );
-}
 
 function MainTabs() {
   const user = useAuthStore((s) => s.user);
@@ -127,22 +119,8 @@ export function AppNavigator() {
         <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
         <Stack.Screen name="Checkout" component={CheckoutScreen} />
         <Stack.Screen name="OrderSuccess" component={OrderSuccessScreen} />
-        <Stack.Screen name="Refunds" component={PlaceholderScreen} />
+        <Stack.Screen name="Refunds" component={RefundsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  placeholder: {
-    flex: 1,
-    backgroundColor: COLORS.slate[50],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    fontFamily: FONTS.bold,
-    fontSize: 16,
-    color: COLORS.slate[800],
-  },
-});
