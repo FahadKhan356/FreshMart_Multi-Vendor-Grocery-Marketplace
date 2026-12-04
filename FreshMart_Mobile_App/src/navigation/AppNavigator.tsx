@@ -15,6 +15,7 @@ import { CatalogScreen } from "../screens/CatalogScreen";
 import { StoresScreen } from "../screens/StoresScreen";
 import { StoreDetailScreen } from "../screens/StoreDetailScreen";
 import { ProductDetailScreen } from "../screens/ProductDetailScreen";
+import { CartScreen } from "../screens/CartScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -78,7 +79,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="CartTab"
-        component={PlaceholderScreen}
+        component={CartScreen}
         options={{
           tabBarLabel: "Cart",
           tabBarBadge: cartCount > 0 ? cartCount : undefined,
