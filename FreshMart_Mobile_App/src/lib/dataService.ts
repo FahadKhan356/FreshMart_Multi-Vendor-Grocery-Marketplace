@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import { CATEGORY_COLORS } from "../theme/theme";
@@ -12,8 +14,39 @@ import {
   WishlistEntry,
 } from "../types";
 
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000";
+function resolveApiBaseUrl(): string {
+  const configured = (process.env.EXPO_PUBLIC_API_BASE_URL || "").trim().replace(/\/+$/, "");
+  const isLocalConfigured =
+    !configured ||
+    configured.includes("localhost") ||
+    configured.includes("127.0.0.1");
+
+  if (!isLocalConfigured) {
+    return configured;
+  }
+
+  // Auto-detect Mac/PC LAN IP from Expo Go / Dev Client hostUri (e.g. "192.168.0.26:8081")
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any).manifest?.debuggerHost ||
+    "";
+
+  if (typeof hostUri === "string" && hostUri.length > 0) {
+    const host = hostUri.split(":")[0];
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return `http://${host}:3000`;
+    }
+  }
+
+  if (Platform.OS === "android") {
+    return "http://10.0.2.2:3000";
+  }
+
+  return configured || "http://localhost:3000";
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 function mapStore(row: any): Store {
   const isImageUrl = typeof row.logo === "string" && row.logo.startsWith("http");
@@ -719,11 +752,19 @@ export async function createOrderMobile(payload: {
     image: string;
   }>;
 }) {
-  const res = await fetch(`${API_BASE_URL}/api/mobile/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  const baseUrl = resolveApiBaseUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/mobile/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      `Network request failed (${baseUrl}). Make sure the FreshMart Next.js backend is running (npm run dev) on the same Wi-Fi.`
+    );
+  }
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error || "Failed to create order.");
@@ -734,8 +775,21 @@ export async function createOrderMobile(payload: {
     orderNumber: string;
     total: number;
     checkoutUrl?: string;
+    sessionId?: string;
     mode?: "card" | "cod" | "test";
   };
+}
+
+export async function syncStripeSessionMobile(sessionId: string) {
+  if (!sessionId || !sessionId.startsWith("cs_")) return;
+  const baseUrl = resolveApiBaseUrl();
+  try {
+    await fetch(`${baseUrl}/api/mobile/orders/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+  } catch {}
 }
 
 export async function submitRefundClaimMobile(payload: {
@@ -753,11 +807,19 @@ export async function submitRefundClaimMobile(payload: {
     amount: number;
   }>;
 }) {
-  const res = await fetch(`${API_BASE_URL}/api/mobile/refunds`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  const baseUrl = resolveApiBaseUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/mobile/refunds`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      `Network request failed (${baseUrl}). Make sure the FreshMart Next.js backend is running (npm run dev) on the same Wi-Fi.`
+    );
+  }
   const data = await res.json();
   if (!res.ok || !data.success) {
     throw new Error(data.error || "Failed to submit refund claim.");

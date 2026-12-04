@@ -30,7 +30,11 @@ import { CustomerAddress, RootStackParamList } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
-import { createOrderMobile, getCustomerAddresses } from "../lib/dataService";
+import {
+  createOrderMobile,
+  getCustomerAddresses,
+  syncStripeSessionMobile,
+} from "../lib/dataService";
 import { formatPrice } from "../utils/format";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Checkout">;
@@ -190,6 +194,9 @@ export function CheckoutScreen({ navigation }: Props) {
 
       if (result.checkoutUrl && paymentMethod === "card") {
         await WebBrowser.openBrowserAsync(result.checkoutUrl);
+        if (result.sessionId) {
+          await syncStripeSessionMobile(result.sessionId);
+        }
       }
 
       clearCart();

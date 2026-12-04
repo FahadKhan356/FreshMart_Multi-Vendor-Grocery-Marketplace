@@ -4,6 +4,31 @@ import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isStripeConfigured, markOrderPaid } from "@/lib/server/orderHelpers";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+function resolveRequestOrigin(req: NextRequest): string {
+  const originHeader = req.headers.get("origin");
+  if (originHeader && originHeader.startsWith("http")) {
+    return originHeader;
+  }
+  const host = req.headers.get("host") || "localhost:3000";
+  const isLocalHost =
+    host.startsWith("localhost") ||
+    host.startsWith("127.") ||
+    host.startsWith("192.168.") ||
+    host.startsWith("10.") ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+  return `${isLocalHost ? "http" : "https"}://${host}`;
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -22,14 +47,13 @@ export async function POST(req: NextRequest) {
     if (!orderResult.success || !orderResult.orderId) {
       return NextResponse.json(
         { success: false, error: orderResult.error || "Failed to create order." },
-        { status: 400 }
+        { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const { orderId, orderNumber, total } = orderResult;
     const adminSupabase = createAdminClient();
-    const host = req.headers.get("origin") || req.headers.get("host") || "http://localhost:3000";
-    const origin = host.startsWith("http") ? host : `https://${host}`;
+    const origin = resolveRequestOrigin(req);
 
     // Cash on Delivery path
     if (body.paymentMethod === "cod") {
@@ -50,13 +74,16 @@ export async function POST(req: NextRequest) {
         .eq("order_id", orderId)
         .eq("status", "pending");
 
-      return NextResponse.json({
-        success: true,
-        orderId,
-        orderNumber,
-        total,
-        mode: "cod",
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          orderId,
+          orderNumber,
+          total,
+          mode: "cod",
+        },
+        { headers: CORS_HEADERS }
+      );
     }
 
     // Test mode when Stripe is not configured
@@ -72,13 +99,16 @@ export async function POST(req: NextRequest) {
 
       await markOrderPaid(adminSupabase, orderId, `pi_mobile_mock_${Date.now()}`);
 
-      return NextResponse.json({
-        success: true,
-        orderId,
-        orderNumber,
-        total,
-        mode: "test",
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          orderId,
+          orderNumber,
+          total,
+          mode: "test",
+        },
+        { headers: CORS_HEADERS }
+      );
     }
 
     // Real Stripe Checkout Session for Mobile WebBrowser
@@ -116,19 +146,22 @@ export async function POST(req: NextRequest) {
       })
       .eq("id", orderId);
 
-    return NextResponse.json({
-      success: true,
-      orderId,
-      orderNumber,
-      total,
-      checkoutUrl: session.url,
-      sessionId: session.id,
-      mode: "card",
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        orderId,
+        orderNumber,
+        total,
+        checkoutUrl: session.url,
+        sessionId: session.id,
+        mode: "card",
+      },
+      { headers: CORS_HEADERS }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || "Mobile order creation failed." },
-      { status: 500 }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 }
