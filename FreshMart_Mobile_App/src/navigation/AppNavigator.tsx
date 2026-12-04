@@ -11,6 +11,7 @@ import { LoginScreen } from "../screens/LoginScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
+import { CatalogScreen } from "../screens/CatalogScreen";
 import { COLORS, FONTS } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -58,7 +59,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="CatalogTab"
-        component={PlaceholderScreen}
+        component={CatalogScreen}
         options={{
           tabBarLabel: "Aisles",
           tabBarIcon: ({ color, size }) => <LayoutGrid size={size - 2} color={color} />,
