@@ -411,8 +411,25 @@ export async function getCustomerWishlist(userId: string): Promise<WishlistEntry
 
 export async function toggleWishlistMobile(userId: string, productId: string) {
   if (!userId || !isSupabaseConfigured) {
-    return { success: false, error: "Sign in to save wishlist items." };
+    return { success: false, error: "Sign in to save favorite items." };
   }
+
+  // Try Next.js backend first (handles both demo & Supabase Auth users reliably)
+  try {
+    const baseUrl = resolveApiBaseUrl();
+    const res = await fetch(`${baseUrl}/api/mobile/wishlist`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, productId }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return { success: true, wishlisted: Boolean(data.wishlisted) };
+    }
+  } catch {
+    // Fallback to direct Supabase query if backend isn't reachable
+  }
+
   try {
     const { data: existing } = await supabase
       .from("wishlists")
@@ -434,7 +451,7 @@ export async function toggleWishlistMobile(userId: string, productId: string) {
     if (error) return { success: false, error: error.message };
     return { success: true, wishlisted: true };
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to update wishlist." };
+    return { success: false, error: err?.message || "Failed to update favorites." };
   }
 }
 

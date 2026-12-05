@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   Package,
@@ -122,9 +122,11 @@ export function AccountScreen() {
     }
   }, [user?.id]);
 
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+  useFocusEffect(
+    useCallback(() => {
+      loadAll();
+    }, [loadAll])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -316,9 +318,9 @@ export function AccountScreen() {
         >
           {[
             { id: "orders", label: "Orders", icon: Package },
+            { id: "wishlist", label: `Favorites (${wishlist.length})`, icon: Heart },
             { id: "addresses", label: "Addresses", icon: MapPin },
             { id: "payments", label: "Payments", icon: CreditCard },
-            { id: "wishlist", label: `Wishlist (${wishlist.length})`, icon: Heart },
             { id: "reviews", label: `Reviews (${reviews.length})`, icon: Star },
             { id: "notifications", label: "Alerts", icon: Bell, badge: unreadCount },
           ].map((t) => {
@@ -562,10 +564,10 @@ export function AccountScreen() {
           </View>
         ) : activeTab === "wishlist" ? (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Saved Wishlist ({wishlist.length})</Text>
+            <Text style={styles.cardTitle}>My Favorites ({wishlist.length})</Text>
             {wishlist.length === 0 ? (
               <Text style={styles.mutedText}>
-                Your wishlist is empty. Tap the heart on any product to save it.
+                Your favorites list is empty. Tap the heart on any product to save it here.
               </Text>
             ) : (
               <View style={{ gap: 10 }}>
