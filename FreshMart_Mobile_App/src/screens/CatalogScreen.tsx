@@ -29,7 +29,11 @@ import { Category, MainTabParamList, Product, RootStackParamList, Store } from "
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { ProductCard } from "../components/ProductCard";
 import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
-import { AnimatedReveal } from "../components/AnimatedReveal";
+import {
+  ScrollReveal,
+  ScrollRevealProvider,
+  useScrollRevealController,
+} from "../components/ScrollReveal";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerWishlistIds,
@@ -65,6 +69,7 @@ export function CatalogScreen() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { onScroll, contextValue } = useScrollRevealController();
 
   useEffect(() => {
     if (route.params?.category !== undefined) setSelectedCategory(route.params.category || "all");
@@ -242,9 +247,12 @@ export function CatalogScreen() {
         </ScrollView>
       </View>
 
+      <ScrollRevealProvider value={contextValue}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -296,10 +304,12 @@ export function CatalogScreen() {
         ) : viewMode === "grid" ? (
           <View style={styles.grid}>
             {filteredProducts.map((p, idx) => (
-              <AnimatedReveal
+              <ScrollReveal
                 key={p.id}
-                delay={Math.min(idx * 45, 320)}
-                distance={18}
+                delay={idx % 2 === 1 ? 95 : 0}
+                duration={600}
+                distance={40}
+                scaleFrom={0.92}
                 triggerKey={`${selectedCategory}-${selectedStore}-${sortBy}-${organicOnly}-${dealsOnly}`}
               >
                 <ProductCard
@@ -308,16 +318,18 @@ export function CatalogScreen() {
                   initialWishlisted={wishlistIds.includes(p.id)}
                   onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
                 />
-              </AnimatedReveal>
+              </ScrollReveal>
             ))}
           </View>
         ) : (
           <View style={{ gap: 10 }}>
-            {filteredProducts.map((p, idx) => (
-              <AnimatedReveal
+            {filteredProducts.map((p) => (
+              <ScrollReveal
                 key={p.id}
-                delay={Math.min(idx * 45, 320)}
-                distance={16}
+                delay={0}
+                duration={580}
+                distance={36}
+                scaleFrom={0.95}
                 triggerKey={`${selectedCategory}-${selectedStore}-${sortBy}`}
               >
                 <TouchableOpacity
@@ -364,11 +376,12 @@ export function CatalogScreen() {
                   <Text style={styles.listAddText}>Add</Text>
                 </TouchableOpacity>
                 </TouchableOpacity>
-              </AnimatedReveal>
+              </ScrollReveal>
             ))}
           </View>
         )}
       </ScrollView>
+      </ScrollRevealProvider>
 
       {/* Filter & Sort Draggable Bottom Sheet */}
       <DraggableBottomSheet

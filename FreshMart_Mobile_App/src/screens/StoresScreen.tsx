@@ -15,7 +15,11 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Search, Star, Clock, MapPin, ArrowRight, X } from "lucide-react-native";
 import { RootStackParamList, Store } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
-import { AnimatedReveal } from "../components/AnimatedReveal";
+import {
+  ScrollReveal,
+  ScrollRevealProvider,
+  useScrollRevealController,
+} from "../components/ScrollReveal";
 import { FALLBACK_STORES } from "../data/fallbackData";
 import { getLiveStores } from "../lib/dataService";
 
@@ -24,6 +28,7 @@ export function StoresScreen() {
   const [stores, setStores] = useState<Store[]>(FALLBACK_STORES);
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const { onScroll, contextValue } = useScrollRevealController();
 
   const loadStores = useCallback(async () => {
     const live = await getLiveStores();
@@ -76,9 +81,12 @@ export function StoresScreen() {
         </View>
       </View>
 
+      <ScrollRevealProvider value={contextValue}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -93,8 +101,8 @@ export function StoresScreen() {
           </View>
         ) : (
           <View style={{ gap: 16 }}>
-            {filtered.map((store, idx) => (
-              <AnimatedReveal key={store.id} delay={Math.min(idx * 75, 300)} distance={20}>
+            {filtered.map((store) => (
+              <ScrollReveal key={store.id} delay={0} duration={620} distance={40} scaleFrom={0.94}>
                 <TouchableOpacity
                   activeOpacity={0.92}
                   onPress={() => navigation.navigate("StoreDetail", { slug: store.slug })}
@@ -150,11 +158,12 @@ export function StoresScreen() {
                   </View>
                 </View>
                 </TouchableOpacity>
-              </AnimatedReveal>
+              </ScrollReveal>
             ))}
           </View>
         )}
       </ScrollView>
+      </ScrollRevealProvider>
     </SafeAreaView>
   );
 }
