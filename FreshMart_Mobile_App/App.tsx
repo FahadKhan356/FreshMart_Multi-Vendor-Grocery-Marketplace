@@ -15,6 +15,7 @@ import { AppNavigator } from "./src/navigation/AppNavigator";
 import { SplashScreen } from "./src/components/SplashScreen";
 
 export default function App() {
+  const [mountApp, setMountApp] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
 
   const [fontsLoaded] = useFonts({
@@ -29,9 +30,12 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style={splashDone ? "dark" : "light"} />
       <View style={styles.root}>
-        {fontsLoaded ? <AppNavigator /> : null}
+        {fontsLoaded && mountApp ? <AppNavigator /> : null}
         {fontsLoaded && !splashDone ? (
-          <SplashScreen onFinish={() => setSplashDone(true)} />
+          <SplashScreen
+            onFadeStart={() => setMountApp(true)}
+            onFinish={() => setSplashDone(true)}
+          />
         ) : null}
       </View>
     </SafeAreaProvider>

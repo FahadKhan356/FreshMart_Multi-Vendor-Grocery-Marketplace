@@ -7,10 +7,11 @@ import { COLORS, FONTS, RADII } from "../theme/theme";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 interface SplashScreenProps {
+  onFadeStart?: () => void;
   onFinish: () => void;
 }
 
-export function SplashScreen({ onFinish }: SplashScreenProps) {
+export function SplashScreen({ onFadeStart, onFinish }: SplashScreenProps) {
   const containerOpacity = useRef(new Animated.Value(1)).current;
   const logoScale = useRef(new Animated.Value(0.65)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
@@ -100,6 +101,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
 
     // 4. Graceful fade out into the app
     const finishTimer = setTimeout(() => {
+      onFadeStart?.();
       Animated.timing(containerOpacity, {
         toValue: 0,
         duration: 380,

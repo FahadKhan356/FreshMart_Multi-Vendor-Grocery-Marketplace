@@ -11,12 +11,14 @@ interface AnimatedRevealProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const SMOOTH_EASE = Easing.bezier(0.16, 1, 0.3, 1);
+
 export function AnimatedReveal({
   children,
-  delay = 0,
-  duration = 440,
-  distance = 20,
-  scaleFrom = 0.98,
+  delay = 80,
+  duration = 680,
+  distance = 34,
+  scaleFrom = 0.95,
   triggerKey,
   style,
 }: AnimatedRevealProps) {
@@ -32,23 +34,23 @@ export function AnimatedReveal({
     const anim = Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration,
+        duration: Math.round(duration * 0.85),
         delay,
-        easing: Easing.out(Easing.cubic),
+        easing: SMOOTH_EASE,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: 0,
-        duration: duration + 40,
+        duration,
         delay,
-        easing: Easing.out(Easing.cubic),
+        easing: SMOOTH_EASE,
         useNativeDriver: true,
       }),
       Animated.timing(scale, {
         toValue: 1,
-        duration: duration + 40,
+        duration,
         delay,
-        easing: Easing.out(Easing.cubic),
+        easing: SMOOTH_EASE,
         useNativeDriver: true,
       }),
     ]);

@@ -193,7 +193,7 @@ export function HomeScreen() {
         }
       >
         {/* Dark Emerald Hero Showcase */}
-        <AnimatedReveal delay={40} distance={22} scaleFrom={0.97}>
+        <AnimatedReveal delay={160} duration={720} distance={36} scaleFrom={0.94} triggerKey={user?.id || "guest"}>
           <View style={styles.heroCard}>
           <View style={styles.heroBody}>
             <View style={styles.heroPill}>
@@ -290,7 +290,7 @@ export function HomeScreen() {
         </AnimatedReveal>
 
         {/* Flash Harvest Deals Banner */}
-        <AnimatedReveal delay={140} distance={22}>
+        <AnimatedReveal delay={300} duration={720} distance={36} triggerKey={user?.id || "guest"}>
           <FlashDealsBanner
             deals={flashDeals}
             onPressProduct={(productId) => navigation.navigate("ProductDetail", { productId })}
@@ -298,7 +298,7 @@ export function HomeScreen() {
         </AnimatedReveal>
 
         {/* Popular Grocery Categories */}
-        <AnimatedReveal delay={220} distance={20}>
+        <AnimatedReveal delay={430} duration={700} distance={32} triggerKey={user?.id || "guest"}>
           <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
@@ -340,7 +340,7 @@ export function HomeScreen() {
         </AnimatedReveal>
 
         {/* Most Loved Groceries Grid */}
-        <AnimatedReveal delay={300} distance={20}>
+        <AnimatedReveal delay={540} duration={700} distance={30} triggerKey={user?.id || "guest"}>
           <View style={styles.section}>
           <View style={styles.kickerRow}>
             <TrendingUp size={13} color={COLORS.fresh[600]} />
@@ -375,9 +375,11 @@ export function HomeScreen() {
             {filteredProducts.map((product, idx) => (
               <AnimatedReveal
                 key={product.id}
-                delay={Math.min(idx * 55, 330)}
-                distance={18}
-                triggerKey={productFilter}
+                delay={120 + Math.min(idx * 95, 480)}
+                duration={660}
+                distance={30}
+                scaleFrom={0.94}
+                triggerKey={`${user?.id || "guest"}-${productFilter}`}
               >
                 <ProductCard
                   product={product}
@@ -392,7 +394,7 @@ export function HomeScreen() {
         </AnimatedReveal>
 
         {/* Featured Local Grocery Stores */}
-        <AnimatedReveal delay={380} distance={20}>
+        <AnimatedReveal delay={640} duration={720} distance={32} triggerKey={user?.id || "guest"}>
           <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
@@ -454,7 +456,7 @@ export function HomeScreen() {
         </AnimatedReveal>
 
         {/* Freshness Guarantee Assurance Box */}
-        <AnimatedReveal delay={450} distance={20}>
+        <AnimatedReveal delay={740} duration={720} distance={32} triggerKey={user?.id || "guest"}>
           <View style={styles.promiseCard}>
           <View style={styles.promiseBadge}>
             <Text style={styles.promiseBadgeText}>THE FRESHMART PROMISE</Text>

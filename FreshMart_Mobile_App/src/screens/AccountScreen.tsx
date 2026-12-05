@@ -367,7 +367,7 @@ export function AccountScreen() {
             <Text style={styles.mutedText}>Loading your account data...</Text>
           </View>
         ) : (
-          <AnimatedReveal triggerKey={activeTab} delay={30} distance={16} duration={360}>
+          <AnimatedReveal triggerKey={activeTab} delay={60} distance={28} duration={600}>
             {activeTab === "orders" ? (
           <View style={{ gap: 16 }}>
             {/* Live Active Order Tracking Card */}
