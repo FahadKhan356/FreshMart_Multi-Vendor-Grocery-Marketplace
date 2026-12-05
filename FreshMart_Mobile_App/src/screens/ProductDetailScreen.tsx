@@ -151,10 +151,18 @@ export function ProductDetailScreen({ navigation, route }: Props) {
       comment: reviewComment,
     });
     if (res.success && res.review) {
-      setReviews((prev) => [res.review!, ...prev]);
+      setReviews((prev) => [
+        res.review!,
+        ...prev.filter((r) => r.id !== res.review!.id && r.user_id !== user.id),
+      ]);
       setReviewComment("");
       setReviewRating(5);
-      setReviewFeedback({ type: "success", text: "Thank you! Your review has been published." });
+      setReviewFeedback({
+        type: "success",
+        text: res.updated
+          ? "Your existing review for this product has been updated!"
+          : "Thank you! Your review has been published.",
+      });
     } else {
       setReviewFeedback({ type: "error", text: res.error || "Could not post review." });
     }

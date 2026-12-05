@@ -66,13 +66,16 @@ export async function submitProductReviewAction(input: {
   const admin = createAdminClient();
   const { data: review, error } = await admin
     .from("reviews")
-    .insert({
-      user_id: input.userId,
-      product_id: input.productId,
-      reviewer_name: profile.full_name || "FreshMart Customer",
-      rating: input.rating,
-      comment: input.comment.trim(),
-    })
+    .upsert(
+      {
+        user_id: input.userId,
+        product_id: input.productId,
+        reviewer_name: profile.full_name || "FreshMart Customer",
+        rating: input.rating,
+        comment: input.comment.trim(),
+      },
+      { onConflict: "product_id,user_id" }
+    )
     .select()
     .single();
 

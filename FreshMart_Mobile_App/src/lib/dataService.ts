@@ -479,20 +479,70 @@ export async function submitReviewMobile(input: {
   if (input.comment.trim().length < 5) {
     return { success: false, error: "Please write at least 5 characters." };
   }
+
+  let alreadyReviewed = false;
+  if (isSupabaseConfigured) {
+    try {
+      const { data: existing } = await supabase
+        .from("reviews")
+        .select("id")
+        .eq("product_id", input.productId)
+        .eq("user_id", input.userId)
+        .maybeSingle();
+      alreadyReviewed = Boolean(existing);
+    } catch {}
+  }
+
+  // Try Next.js backend first (uses admin client & recomputes product avg rating)
+  try {
+    const baseUrl = resolveApiBaseUrl();
+    const res = await fetch(`${baseUrl}/api/mobile/reviews`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: input.userId,
+        productId: input.productId,
+        rating: input.rating,
+        comment: input.comment.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && data.review) {
+      return {
+        success: true,
+        review: data.review as ProductReview,
+        updated: alreadyReviewed,
+      };
+    }
+    if (!res.ok && data?.error) {
+      return { success: false, error: data.error };
+    }
+  } catch {
+    // Fallback to direct Supabase upsert when backend isn't running
+  }
+
   try {
     const { data, error } = await supabase
       .from("reviews")
-      .insert({
-        user_id: input.userId,
-        product_id: input.productId,
-        reviewer_name: input.reviewerName || "FreshMart Customer",
-        rating: input.rating,
-        comment: input.comment.trim(),
-      })
+      .upsert(
+        {
+          user_id: input.userId,
+          product_id: input.productId,
+          reviewer_name: input.reviewerName || "FreshMart Customer",
+          rating: input.rating,
+          comment: input.comment.trim(),
+        },
+        { onConflict: "product_id,user_id" }
+      )
       .select()
       .single();
+
     if (error) return { success: false, error: error.message };
-    return { success: true, review: data as ProductReview };
+    return {
+      success: true,
+      review: data as ProductReview,
+      updated: alreadyReviewed,
+    };
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to publish review." };
   }
