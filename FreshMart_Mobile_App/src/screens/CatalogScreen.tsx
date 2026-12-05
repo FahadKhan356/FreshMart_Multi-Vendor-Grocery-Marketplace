@@ -34,6 +34,7 @@ import {
   ScrollRevealProvider,
   useScrollRevealController,
 } from "../components/ScrollReveal";
+import { ProductGridSkeleton } from "../components/SkeletonLoaders";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerWishlistIds,
@@ -68,6 +69,7 @@ export function CatalogScreen() {
   const [sortBy, setSortBy] = useState<"featured" | "rating" | "price-low" | "price-high">("featured");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const { onScroll, contextValue } = useScrollRevealController();
 
@@ -79,16 +81,20 @@ export function CatalogScreen() {
   }, [route.params]);
 
   const loadData = useCallback(async () => {
-    const [liveProds, liveCats, liveStores] = await Promise.all([
-      getLiveProducts(),
-      getLiveCategories(),
-      getLiveStores(),
-    ]);
-    if (liveProds.length > 0) setProducts(liveProds);
-    if (liveCats.length > 0) setCategories(liveCats);
-    if (liveStores.length > 0) setStores(liveStores);
-    if (user?.id) {
-      getCustomerWishlistIds(user.id).then(setWishlistIds);
+    try {
+      const [liveProds, liveCats, liveStores] = await Promise.all([
+        getLiveProducts(),
+        getLiveCategories(),
+        getLiveStores(),
+      ]);
+      if (liveProds.length > 0) setProducts(liveProds);
+      if (liveCats.length > 0) setCategories(liveCats);
+      if (liveStores.length > 0) setStores(liveStores);
+      if (user?.id) {
+        getCustomerWishlistIds(user.id).then(setWishlistIds);
+      }
+    } finally {
+      setInitialLoading(false);
     }
   }, [user?.id]);
 
@@ -290,7 +296,9 @@ export function CatalogScreen() {
           ) : null}
         </View>
 
-        {filteredProducts.length === 0 ? (
+        {initialLoading ? (
+          <ProductGridSkeleton count={6} />
+        ) : filteredProducts.length === 0 ? (
           <View style={styles.emptyCard}>
             <Search size={28} color={COLORS.slate[400]} />
             <Text style={styles.emptyTitle}>No items match your criteria</Text>

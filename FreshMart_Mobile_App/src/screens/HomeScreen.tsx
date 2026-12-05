@@ -50,6 +50,10 @@ import {
   ScrollRevealProvider,
   useScrollRevealController,
 } from "../components/ScrollReveal";
+import {
+  ProductGridSkeleton,
+  StoreHorizontalSkeleton,
+} from "../components/SkeletonLoaders";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerAddresses,
@@ -80,6 +84,7 @@ export function HomeScreen() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [productFilter, setProductFilter] = useState<"all" | "organic" | "local">("all");
+  const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
@@ -112,7 +117,9 @@ export function HomeScreen() {
           setSelectedAddressText(`${def.address}${def.apartment ? `, ${def.apartment}` : ""}`);
         }
       }
-    } catch {}
+    } catch {} finally {
+      setInitialLoading(false);
+    }
   }, [user?.id, selectedAddressText, setSelectedAddressText]);
 
   useFocusEffect(
@@ -379,26 +386,30 @@ export function HomeScreen() {
             })}
           </View>
 
-          {/* 2-Column Product Grid — each card animates as you scroll into view */}
-          <View style={styles.productGrid}>
-            {filteredProducts.map((product, idx) => (
-              <ScrollReveal
-                key={product.id}
-                delay={idx % 2 === 1 ? 100 : 0}
-                duration={620}
-                distance={42}
-                scaleFrom={0.92}
-                triggerKey={`${user?.id || "guest"}-${productFilter}`}
-              >
-                <ProductCard
-                  product={product}
-                  width={CARD_WIDTH}
-                  initialWishlisted={wishlistIds.includes(product.id)}
-                  onPress={() => navigation.navigate("ProductDetail", { productId: product.id })}
-                />
-              </ScrollReveal>
-            ))}
-          </View>
+          {/* 2-Column Product Grid — skeleton while fetching, then scroll-triggered reveal */}
+          {initialLoading ? (
+            <ProductGridSkeleton count={4} />
+          ) : (
+            <View style={styles.productGrid}>
+              {filteredProducts.map((product, idx) => (
+                <ScrollReveal
+                  key={product.id}
+                  delay={idx % 2 === 1 ? 100 : 0}
+                  duration={620}
+                  distance={42}
+                  scaleFrom={0.92}
+                  triggerKey={`${user?.id || "guest"}-${productFilter}`}
+                >
+                  <ProductCard
+                    product={product}
+                    width={CARD_WIDTH}
+                    initialWishlisted={wishlistIds.includes(product.id)}
+                    onPress={() => navigation.navigate("ProductDetail", { productId: product.id })}
+                  />
+                </ScrollReveal>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Featured Local Grocery Stores */}
@@ -418,12 +429,15 @@ export function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.storesScroll}
-          >
-            {stores.map((store) => (
+          {initialLoading ? (
+            <StoreHorizontalSkeleton count={2} />
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.storesScroll}
+            >
+              {stores.map((store) => (
               <TouchableOpacity
                 key={store.id}
                 activeOpacity={0.9}
@@ -458,8 +472,9 @@ export function HomeScreen() {
                   <Text style={styles.visitText}>Visit Store →</Text>
                 </View>
               </TouchableOpacity>
-            ))}
-          </ScrollView>
+              ))}
+            </ScrollView>
+          )}
           </View>
         </ScrollReveal>
 

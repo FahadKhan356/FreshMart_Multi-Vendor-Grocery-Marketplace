@@ -1,5 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+} from "react-native";
 import * as Haptics from "expo-haptics";
 import { Heart, Leaf, Minus, Plus, Star, Check } from "lucide-react-native";
 import { Product } from "../types";
@@ -26,6 +33,7 @@ export function ProductCard({
 }: ProductCardProps) {
   const [wishlisted, setWishlisted] = useState(initialWishlisted);
   const [justAdded, setJustAdded] = useState(false);
+  const [imgLoading, setImgLoading] = useState(true);
 
   const items = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
@@ -82,7 +90,18 @@ export function ProductCard({
     >
       <View>
         <View style={styles.imageContainer}>
-          <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
+          <Image
+            source={{ uri: product.image }}
+            style={styles.image}
+            resizeMode="cover"
+            onLoadStart={() => setImgLoading(true)}
+            onLoadEnd={() => setImgLoading(false)}
+          />
+          {imgLoading ? (
+            <View style={styles.imgLoader}>
+              <ActivityIndicator size="small" color={COLORS.fresh[600]} />
+            </View>
+          ) : null}
 
           <View style={styles.topLeftBadges}>
             {product.discountBadge ? (
@@ -210,6 +229,12 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     height: "100%",
+  },
+  imgLoader: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: COLORS.slate[100],
+    alignItems: "center",
+    justifyContent: "center",
   },
   topLeftBadges: {
     position: "absolute",

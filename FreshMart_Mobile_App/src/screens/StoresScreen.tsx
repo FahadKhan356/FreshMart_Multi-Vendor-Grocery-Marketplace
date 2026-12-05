@@ -20,6 +20,7 @@ import {
   ScrollRevealProvider,
   useScrollRevealController,
 } from "../components/ScrollReveal";
+import { StoreListSkeleton } from "../components/SkeletonLoaders";
 import { FALLBACK_STORES } from "../data/fallbackData";
 import { getLiveStores } from "../lib/dataService";
 
@@ -27,13 +28,18 @@ export function StoresScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [stores, setStores] = useState<Store[]>(FALLBACK_STORES);
   const [search, setSearch] = useState("");
+  const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
   const { onScroll, contextValue } = useScrollRevealController();
 
   const loadStores = useCallback(async () => {
-    const live = await getLiveStores();
-    if (live.length > 0) setStores(live);
+    try {
+      const live = await getLiveStores();
+      if (live.length > 0) setStores(live);
+    } finally {
+      setInitialLoading(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -99,7 +105,9 @@ export function StoresScreen() {
           />
         }
       >
-        {filtered.length === 0 ? (
+        {initialLoading ? (
+          <StoreListSkeleton count={3} />
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyText}>No stores matched &ldquo;{search}&rdquo;.</Text>
           </View>
