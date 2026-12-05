@@ -9,8 +9,9 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
+  Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import * as Location from "expo-location";
 import * as Haptics from "expo-haptics";
@@ -171,6 +172,7 @@ export function LocationPickerModal({
   initialLat = DEFAULT_LAT,
   initialLng = DEFAULT_LNG,
 }: LocationPickerModalProps) {
+  const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebView>(null);
   const [coords, setCoords] = useState({ lat: initialLat, lng: initialLng });
   const [picked, setPicked] = useState<PickedLocation | null>(null);
@@ -315,9 +317,17 @@ export function LocationPickerModal({
     } catch {}
   };
 
+  const topPad = Math.max(insets.top, Platform.OS === "ios" ? 54 : 18);
+  const bottomPad = Math.max(insets.bottom, 16);
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      <View style={[styles.safe, { paddingTop: topPad }]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -403,7 +413,7 @@ export function LocationPickerModal({
         </View>
 
         {/* Bottom Selected Address Card */}
-        <View style={styles.bottomCard}>
+        <View style={[styles.bottomCard, { paddingBottom: bottomPad }]}>
           <View style={styles.pinnedHeader}>
             <View style={styles.pinIconWrap}>
               <Navigation size={16} color={COLORS.fresh[600]} />
@@ -446,7 +456,7 @@ export function LocationPickerModal({
             <Text style={styles.confirmText}>Confirm This Location</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
