@@ -45,6 +45,7 @@ import { ProductCard } from "../components/ProductCard";
 import { FlashDealsBanner } from "../components/FlashDealsBanner";
 import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerAddresses,
@@ -192,7 +193,8 @@ export function HomeScreen() {
         }
       >
         {/* Dark Emerald Hero Showcase */}
-        <View style={styles.heroCard}>
+        <AnimatedReveal delay={40} distance={22} scaleFrom={0.97}>
+          <View style={styles.heroCard}>
           <View style={styles.heroBody}>
             <View style={styles.heroPill}>
               <Leaf size={12} color={COLORS.fresh[400]} />
@@ -284,16 +286,20 @@ export function HomeScreen() {
               </View>
             </View>
           </View>
-        </View>
+          </View>
+        </AnimatedReveal>
 
         {/* Flash Harvest Deals Banner */}
-        <FlashDealsBanner
-          deals={flashDeals}
-          onPressProduct={(productId) => navigation.navigate("ProductDetail", { productId })}
-        />
+        <AnimatedReveal delay={140} distance={22}>
+          <FlashDealsBanner
+            deals={flashDeals}
+            onPressProduct={(productId) => navigation.navigate("ProductDetail", { productId })}
+          />
+        </AnimatedReveal>
 
         {/* Popular Grocery Categories */}
-        <View style={styles.section}>
+        <AnimatedReveal delay={220} distance={20}>
+          <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
               <Text style={styles.kicker}>EXPLORE AISLE BY AISLE</Text>
@@ -330,10 +336,12 @@ export function HomeScreen() {
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </View>
+          </View>
+        </AnimatedReveal>
 
         {/* Most Loved Groceries Grid */}
-        <View style={styles.section}>
+        <AnimatedReveal delay={300} distance={20}>
+          <View style={styles.section}>
           <View style={styles.kickerRow}>
             <TrendingUp size={13} color={COLORS.fresh[600]} />
             <Text style={styles.kicker}>PICKED FRESH DAILY • LIVE SYNC</Text>
@@ -364,20 +372,28 @@ export function HomeScreen() {
 
           {/* 2-Column Product Grid */}
           <View style={styles.productGrid}>
-            {filteredProducts.map((product) => (
-              <ProductCard
+            {filteredProducts.map((product, idx) => (
+              <AnimatedReveal
                 key={product.id}
-                product={product}
-                width={CARD_WIDTH}
-                initialWishlisted={wishlistIds.includes(product.id)}
-                onPress={() => navigation.navigate("ProductDetail", { productId: product.id })}
-              />
+                delay={Math.min(idx * 55, 330)}
+                distance={18}
+                triggerKey={productFilter}
+              >
+                <ProductCard
+                  product={product}
+                  width={CARD_WIDTH}
+                  initialWishlisted={wishlistIds.includes(product.id)}
+                  onPress={() => navigation.navigate("ProductDetail", { productId: product.id })}
+                />
+              </AnimatedReveal>
             ))}
           </View>
-        </View>
+          </View>
+        </AnimatedReveal>
 
         {/* Featured Local Grocery Stores */}
-        <View style={styles.section}>
+        <AnimatedReveal delay={380} distance={20}>
+          <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
               <Text style={styles.kicker}>COMMUNITY PARTNER NETWORK</Text>
@@ -434,10 +450,12 @@ export function HomeScreen() {
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </View>
+          </View>
+        </AnimatedReveal>
 
         {/* Freshness Guarantee Assurance Box */}
-        <View style={styles.promiseCard}>
+        <AnimatedReveal delay={450} distance={20}>
+          <View style={styles.promiseCard}>
           <View style={styles.promiseBadge}>
             <Text style={styles.promiseBadgeText}>THE FRESHMART PROMISE</Text>
           </View>
@@ -469,7 +487,8 @@ export function HomeScreen() {
             <Text style={styles.promiseCtaText}>View Refund &amp; Return Center</Text>
             <ArrowRight size={15} color={COLORS.white} />
           </TouchableOpacity>
-        </View>
+          </View>
+        </AnimatedReveal>
       </ScrollView>
 
       {/* Delivery Address Picker Draggable Sheet */}

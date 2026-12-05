@@ -27,6 +27,7 @@ import {
 } from "lucide-react-native";
 import { RootStackParamList } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { useCartStore } from "../store/cartStore";
 import { useAuthStore } from "../store/authStore";
 import { validateCouponMobile } from "../lib/dataService";
@@ -140,8 +141,9 @@ export function CartScreen() {
         ) : (
           <View style={{ gap: 16 }}>
             {/* Store-Grouped Item Cards */}
-            {storeGroups.map((group) => (
-              <View key={group.storeId} style={styles.storeCard}>
+            {storeGroups.map((group, idx) => (
+              <AnimatedReveal key={group.storeId} delay={Math.min(idx * 70, 280)} distance={18}>
+                <View style={styles.storeCard}>
                 <View style={styles.storeHeader}>
                   <View style={styles.storeLeft}>
                     <View style={styles.storeIconWrap}>
@@ -219,11 +221,13 @@ export function CartScreen() {
                   <Text style={styles.storeSubtotalLabel}>Store Subtotal</Text>
                   <Text style={styles.storeSubtotalVal}>{formatPrice(group.subtotal)}</Text>
                 </View>
-              </View>
+                </View>
+              </AnimatedReveal>
             ))}
 
             {/* Order Summary Card */}
-            <View style={styles.summaryCard}>
+            <AnimatedReveal delay={160} distance={20}>
+              <View style={styles.summaryCard}>
               <Text style={styles.summaryTitle}>Order Summary</Text>
 
               <View style={styles.breakdown}>
@@ -356,7 +360,8 @@ export function CartScreen() {
               <Text style={styles.guaranteeNote}>
                 Backed by FreshMart&apos;s 100% Guaranteed Freshness Policy.
               </Text>
-            </View>
+              </View>
+            </AnimatedReveal>
           </View>
         )}
       </ScrollView>

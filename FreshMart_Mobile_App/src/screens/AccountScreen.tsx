@@ -44,6 +44,7 @@ import {
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
 import {
@@ -365,7 +366,9 @@ export function AccountScreen() {
             <ActivityIndicator color={COLORS.fresh[600]} />
             <Text style={styles.mutedText}>Loading your account data...</Text>
           </View>
-        ) : activeTab === "orders" ? (
+        ) : (
+          <AnimatedReveal triggerKey={activeTab} delay={30} distance={16} duration={360}>
+            {activeTab === "orders" ? (
           <View style={{ gap: 16 }}>
             {/* Live Active Order Tracking Card */}
             {activeOrder ? (
@@ -685,6 +688,8 @@ export function AccountScreen() {
               </View>
             )}
           </View>
+            )}
+          </AnimatedReveal>
         )}
       </ScrollView>
 

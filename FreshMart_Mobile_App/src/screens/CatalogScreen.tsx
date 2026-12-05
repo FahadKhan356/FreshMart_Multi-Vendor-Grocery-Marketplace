@@ -29,6 +29,7 @@ import { Category, MainTabParamList, Product, RootStackParamList, Store } from "
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { ProductCard } from "../components/ProductCard";
 import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerWishlistIds,
@@ -294,25 +295,36 @@ export function CatalogScreen() {
           </View>
         ) : viewMode === "grid" ? (
           <View style={styles.grid}>
-            {filteredProducts.map((p) => (
-              <ProductCard
+            {filteredProducts.map((p, idx) => (
+              <AnimatedReveal
                 key={p.id}
-                product={p}
-                width={CARD_WIDTH}
-                initialWishlisted={wishlistIds.includes(p.id)}
-                onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
-              />
+                delay={Math.min(idx * 45, 320)}
+                distance={18}
+                triggerKey={`${selectedCategory}-${selectedStore}-${sortBy}-${organicOnly}-${dealsOnly}`}
+              >
+                <ProductCard
+                  product={p}
+                  width={CARD_WIDTH}
+                  initialWishlisted={wishlistIds.includes(p.id)}
+                  onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
+                />
+              </AnimatedReveal>
             ))}
           </View>
         ) : (
           <View style={{ gap: 10 }}>
-            {filteredProducts.map((p) => (
-              <TouchableOpacity
+            {filteredProducts.map((p, idx) => (
+              <AnimatedReveal
                 key={p.id}
-                activeOpacity={0.9}
-                onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
-                style={styles.listRow}
+                delay={Math.min(idx * 45, 320)}
+                distance={16}
+                triggerKey={`${selectedCategory}-${selectedStore}-${sortBy}`}
               >
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
+                  style={styles.listRow}
+                >
                 <Image source={{ uri: p.image }} style={styles.listImg} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listStore}>{p.storeName}</Text>
@@ -351,7 +363,8 @@ export function CatalogScreen() {
                   <Plus size={15} color={COLORS.fresh[700]} />
                   <Text style={styles.listAddText}>Add</Text>
                 </TouchableOpacity>
-              </TouchableOpacity>
+                </TouchableOpacity>
+              </AnimatedReveal>
             ))}
           </View>
         )}

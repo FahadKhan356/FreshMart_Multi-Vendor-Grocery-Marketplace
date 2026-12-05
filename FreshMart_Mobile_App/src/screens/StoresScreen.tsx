@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Search, Star, Clock, MapPin, ArrowRight, X } from "lucide-react-native";
 import { RootStackParamList, Store } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { FALLBACK_STORES } from "../data/fallbackData";
 import { getLiveStores } from "../lib/dataService";
 
@@ -92,13 +93,13 @@ export function StoresScreen() {
           </View>
         ) : (
           <View style={{ gap: 16 }}>
-            {filtered.map((store) => (
-              <TouchableOpacity
-                key={store.id}
-                activeOpacity={0.92}
-                onPress={() => navigation.navigate("StoreDetail", { slug: store.slug })}
-                style={styles.card}
-              >
+            {filtered.map((store, idx) => (
+              <AnimatedReveal key={store.id} delay={Math.min(idx * 75, 300)} distance={20}>
+                <TouchableOpacity
+                  activeOpacity={0.92}
+                  onPress={() => navigation.navigate("StoreDetail", { slug: store.slug })}
+                  style={styles.card}
+                >
                 <View style={styles.bannerWrap}>
                   <Image source={{ uri: store.banner }} style={styles.banner} />
                   <View style={styles.etaBadge}>
@@ -148,7 +149,8 @@ export function StoresScreen() {
                     <ArrowRight size={14} color={COLORS.fresh[600]} />
                   </View>
                 </View>
-              </TouchableOpacity>
+                </TouchableOpacity>
+              </AnimatedReveal>
             ))}
           </View>
         )}

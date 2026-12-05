@@ -25,6 +25,7 @@ import {
 import { RootStackParamList } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { BrandLogo } from "../components/BrandLogo";
+import { AnimatedReveal } from "../components/AnimatedReveal";
 import { useAuthStore, DEMO_CUSTOMER_USER } from "../store/authStore";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
@@ -80,15 +81,18 @@ export function LoginScreen({ navigation, route }: Props) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <BrandLogo size="lg" subtitle="ORGANIC DIRECT" />
-            <Text style={styles.title}>Welcome Back</Text>
-            <Text style={styles.subtitle}>
-              Sign in to order fresh organic groceries delivered in 30 minutes.
-            </Text>
-          </View>
+          <AnimatedReveal delay={40} distance={18}>
+            <View style={styles.header}>
+              <BrandLogo size="lg" subtitle="ORGANIC DIRECT" />
+              <Text style={styles.title}>Welcome Back</Text>
+              <Text style={styles.subtitle}>
+                Sign in to order fresh organic groceries delivered in 30 minutes.
+              </Text>
+            </View>
+          </AnimatedReveal>
 
-          <View style={styles.card}>
+          <AnimatedReveal delay={140} distance={22} scaleFrom={0.97}>
+            <View style={styles.card}>
             {/* Demo Quick-fill Helper Pill */}
             <View style={styles.demoPill}>
               <View style={styles.demoLeft}>
@@ -184,7 +188,8 @@ export function LoginScreen({ navigation, route }: Props) {
                 <Text style={styles.footerLink}>Create New Account</Text>
               </TouchableOpacity>
             </View>
-          </View>
+            </View>
+          </AnimatedReveal>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
