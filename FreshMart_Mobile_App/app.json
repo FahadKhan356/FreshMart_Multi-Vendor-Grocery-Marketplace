@@ -7,7 +7,7 @@
     "userInterfaceStyle": "light",
     "scheme": "freshmart",
     "splash": {
-      "backgroundColor": "#16a34a"
+      "backgroundColor": "#052e16"
     },
     "ios": {
       "supportsTablet": false,

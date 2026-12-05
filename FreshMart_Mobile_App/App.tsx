@@ -1,5 +1,5 @@
-import React from "react";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
@@ -12,8 +12,11 @@ import {
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { COLORS } from "./src/theme/theme";
 import { AppNavigator } from "./src/navigation/AppNavigator";
+import { SplashScreen } from "./src/components/SplashScreen";
 
 export default function App() {
+  const [splashDone, setSplashDone] = useState(false);
+
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -22,27 +25,22 @@ export default function App() {
     PlusJakartaSans_800ExtraBold,
   });
 
-  if (!fontsLoaded) {
-    return (
-      <View style={styles.splash}>
-        <ActivityIndicator size="large" color={COLORS.fresh[600]} />
-      </View>
-    );
-  }
-
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <AppNavigator />
+      <StatusBar style={splashDone ? "dark" : "light"} />
+      <View style={styles.root}>
+        {fontsLoaded ? <AppNavigator /> : null}
+        {fontsLoaded && !splashDone ? (
+          <SplashScreen onFinish={() => setSplashDone(true)} />
+        ) : null}
+      </View>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  splash: {
+  root: {
     flex: 1,
-    backgroundColor: COLORS.slate[50],
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: COLORS.fresh[950],
   },
 });
