@@ -27,6 +27,11 @@ import { ActiveCoupon, Product, RootStackParamList, Store } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { ProductCard } from "../components/ProductCard";
 import {
+  ScrollReveal,
+  ScrollRevealProvider,
+  useScrollRevealController,
+} from "../components/ScrollReveal";
+import {
   getActiveCoupons,
   getCustomerWishlistIds,
   getLiveProducts,
@@ -50,6 +55,7 @@ export function StoreDetailScreen({ navigation, route }: Props) {
   const [activeTab, setActiveTab] = useState<"all" | "organic" | "flash">("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const { onScroll, contextValue } = useScrollRevealController();
 
   useEffect(() => {
     async function load() {
@@ -110,7 +116,13 @@ export function StoreDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollRevealProvider value={contextValue}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
         {/* Hero Banner */}
         <View style={styles.heroWrap}>
           <Image source={{ uri: store.banner }} style={styles.heroBanner} />
@@ -127,7 +139,8 @@ export function StoreDetailScreen({ navigation, route }: Props) {
 
         <View style={styles.bodyWrap}>
           {/* Store Info Card */}
-          <View style={styles.infoCard}>
+          <ScrollReveal delay={60} duration={650} distance={34} scaleFrom={0.95}>
+            <View style={styles.infoCard}>
             <View style={styles.logoHeader}>
               <Image source={{ uri: store.logo }} style={styles.logo} />
               <View style={{ flex: 1 }}>
@@ -216,17 +229,20 @@ export function StoreDetailScreen({ navigation, route }: Props) {
                 );
               })}
             </View>
-          </View>
+            </View>
+          </ScrollReveal>
 
           {/* Aisle Inventory */}
-          <View style={styles.aisleHeader}>
-            <Text style={styles.aisleTitle}>
-              Aisle Inventory ({filteredProducts.length} items)
-            </Text>
-            <Text style={styles.aisleSub}>
-              Delivered directly in refrigerated insulation packs
-            </Text>
-          </View>
+          <ScrollReveal delay={40} duration={600} distance={28}>
+            <View style={styles.aisleHeader}>
+              <Text style={styles.aisleTitle}>
+                Aisle Inventory ({filteredProducts.length} items)
+              </Text>
+              <Text style={styles.aisleSub}>
+                Delivered directly in refrigerated insulation packs
+              </Text>
+            </View>
+          </ScrollReveal>
 
           {filteredProducts.length === 0 ? (
             <View style={styles.emptyCard}>
@@ -234,19 +250,28 @@ export function StoreDetailScreen({ navigation, route }: Props) {
             </View>
           ) : (
             <View style={styles.grid}>
-              {filteredProducts.map((p) => (
-                <ProductCard
+              {filteredProducts.map((p, idx) => (
+                <ScrollReveal
                   key={p.id}
-                  product={p}
-                  width={CARD_WIDTH}
-                  initialWishlisted={wishlistIds.includes(p.id)}
-                  onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
-                />
+                  delay={idx % 2 === 1 ? 95 : 0}
+                  duration={620}
+                  distance={40}
+                  scaleFrom={0.92}
+                  triggerKey={`${activeTab}-${search}`}
+                >
+                  <ProductCard
+                    product={p}
+                    width={CARD_WIDTH}
+                    initialWishlisted={wishlistIds.includes(p.id)}
+                    onPress={() => navigation.navigate("ProductDetail", { productId: p.id })}
+                  />
+                </ScrollReveal>
               ))}
             </View>
           )}
         </View>
       </ScrollView>
+      </ScrollRevealProvider>
     </View>
   );
 }

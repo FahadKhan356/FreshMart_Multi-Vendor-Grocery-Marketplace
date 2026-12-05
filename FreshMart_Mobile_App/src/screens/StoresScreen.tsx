@@ -10,7 +10,7 @@ import {
   RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Search, Star, Clock, MapPin, ArrowRight, X } from "lucide-react-native";
 import { RootStackParamList, Store } from "../types";
@@ -28,6 +28,7 @@ export function StoresScreen() {
   const [stores, setStores] = useState<Store[]>(FALLBACK_STORES);
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
   const { onScroll, contextValue } = useScrollRevealController();
 
   const loadStores = useCallback(async () => {
@@ -35,9 +36,12 @@ export function StoresScreen() {
     if (live.length > 0) setStores(live);
   }, []);
 
-  useEffect(() => {
-    loadStores();
-  }, [loadStores]);
+  useFocusEffect(
+    useCallback(() => {
+      setFocusKey((k) => k + 1);
+      loadStores();
+    }, [loadStores])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -101,8 +105,15 @@ export function StoresScreen() {
           </View>
         ) : (
           <View style={{ gap: 16 }}>
-            {filtered.map((store) => (
-              <ScrollReveal key={store.id} delay={0} duration={620} distance={40} scaleFrom={0.94}>
+            {filtered.map((store, idx) => (
+              <ScrollReveal
+                key={store.id}
+                delay={idx < 2 ? idx * 120 : 30}
+                duration={640}
+                distance={42}
+                scaleFrom={0.93}
+                triggerKey={`${focusKey}-${search}`}
+              >
                 <TouchableOpacity
                   activeOpacity={0.92}
                   onPress={() => navigation.navigate("StoreDetail", { slug: store.slug })}
