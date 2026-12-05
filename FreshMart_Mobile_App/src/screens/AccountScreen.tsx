@@ -43,6 +43,7 @@ import {
 } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
+import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
 import {
@@ -687,119 +688,115 @@ export function AccountScreen() {
         )}
       </ScrollView>
 
-      {/* Add / Edit Address Modal */}
-      <Modal
+      {/* Add / Edit Address Draggable Bottom Sheet */}
+      <DraggableBottomSheet
         visible={addrModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddrModalOpen(false)}
+        onClose={() => setAddrModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editingAddrId ? "Edit Address" : "New Delivery Address"}
-              </Text>
-              <TouchableOpacity onPress={() => setAddrModalOpen(false)}>
-                <X size={20} color={COLORS.slate[500]} />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                setAddrModalOpen(false);
-                setTimeout(() => setMapPickerOpen(true), 220);
-              }}
-              activeOpacity={0.85}
-              style={styles.mapPickBtn}
-            >
-              <Map size={16} color={COLORS.fresh[700]} />
-              <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
-              <ArrowRight size={14} color={COLORS.fresh[700]} />
-            </TouchableOpacity>
-
-            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
-              <View style={{ gap: 10 }}>
-                <TextInput
-                  value={addrForm.label}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, label: t })}
-                  placeholder="Label (Home, Work)"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={addrForm.fullName}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, fullName: t })}
-                  placeholder="Recipient Full Name"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={addrForm.phone}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, phone: t })}
-                  placeholder="Phone Number"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={addrForm.address}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, address: t })}
-                  placeholder="Street Address *"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={addrForm.apartment}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, apartment: t })}
-                  placeholder="Apt / Suite (Optional)"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <TextInput
-                    value={addrForm.city}
-                    onChangeText={(t) => setAddrForm({ ...addrForm, city: t })}
-                    placeholder="City *"
-                    placeholderTextColor={COLORS.slate[400]}
-                    style={[styles.input, { flex: 1 }]}
-                  />
-                  <TextInput
-                    value={addrForm.state}
-                    onChangeText={(t) => setAddrForm({ ...addrForm, state: t })}
-                    placeholder="State *"
-                    placeholderTextColor={COLORS.slate[400]}
-                    style={[styles.input, { flex: 1 }]}
-                  />
-                </View>
-                <TextInput
-                  value={addrForm.zipCode}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, zipCode: t })}
-                  placeholder="ZIP Code *"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={addrForm.instructions}
-                  onChangeText={(t) => setAddrForm({ ...addrForm, instructions: t })}
-                  placeholder="Delivery Instructions (Optional)"
-                  placeholderTextColor={COLORS.slate[400]}
-                  style={styles.input}
-                />
-              </View>
-            </ScrollView>
-
-            <TouchableOpacity
-              onPress={handleSaveAddress}
-              disabled={savingAddr}
-              style={styles.saveAddrBtn}
-            >
-              <Text style={styles.saveAddrText}>
-                {savingAddr ? "Saving..." : "Save Delivery Address"}
-              </Text>
+        <View style={{ gap: 14 }}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>
+              {editingAddrId ? "Edit Address" : "New Delivery Address"}
+            </Text>
+            <TouchableOpacity onPress={() => setAddrModalOpen(false)}>
+              <X size={20} color={COLORS.slate[500]} />
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity
+            onPress={() => {
+              setAddrModalOpen(false);
+              setTimeout(() => setMapPickerOpen(true), 240);
+            }}
+            activeOpacity={0.85}
+            style={styles.mapPickBtn}
+          >
+            <Map size={16} color={COLORS.fresh[700]} />
+            <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
+            <ArrowRight size={14} color={COLORS.fresh[700]} />
+          </TouchableOpacity>
+
+          <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+            <View style={{ gap: 10 }}>
+              <TextInput
+                value={addrForm.label}
+                onChangeText={(t) => setAddrForm({ ...addrForm, label: t })}
+                placeholder="Label (Home, Work)"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <TextInput
+                value={addrForm.fullName}
+                onChangeText={(t) => setAddrForm({ ...addrForm, fullName: t })}
+                placeholder="Recipient Full Name"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <TextInput
+                value={addrForm.phone}
+                onChangeText={(t) => setAddrForm({ ...addrForm, phone: t })}
+                placeholder="Phone Number"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <TextInput
+                value={addrForm.address}
+                onChangeText={(t) => setAddrForm({ ...addrForm, address: t })}
+                placeholder="Street Address *"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <TextInput
+                value={addrForm.apartment}
+                onChangeText={(t) => setAddrForm({ ...addrForm, apartment: t })}
+                placeholder="Apt / Suite (Optional)"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TextInput
+                  value={addrForm.city}
+                  onChangeText={(t) => setAddrForm({ ...addrForm, city: t })}
+                  placeholder="City *"
+                  placeholderTextColor={COLORS.slate[400]}
+                  style={[styles.input, { flex: 1 }]}
+                />
+                <TextInput
+                  value={addrForm.state}
+                  onChangeText={(t) => setAddrForm({ ...addrForm, state: t })}
+                  placeholder="State *"
+                  placeholderTextColor={COLORS.slate[400]}
+                  style={[styles.input, { flex: 1 }]}
+                />
+              </View>
+              <TextInput
+                value={addrForm.zipCode}
+                onChangeText={(t) => setAddrForm({ ...addrForm, zipCode: t })}
+                placeholder="ZIP Code *"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+              <TextInput
+                value={addrForm.instructions}
+                onChangeText={(t) => setAddrForm({ ...addrForm, instructions: t })}
+                placeholder="Delivery Instructions (Optional)"
+                placeholderTextColor={COLORS.slate[400]}
+                style={styles.input}
+              />
+            </View>
+          </ScrollView>
+
+          <TouchableOpacity
+            onPress={handleSaveAddress}
+            disabled={savingAddr}
+            style={styles.saveAddrBtn}
+          >
+            <Text style={styles.saveAddrText}>
+              {savingAddr ? "Saving..." : "Save Delivery Address"}
+            </Text>
+          </TouchableOpacity>
         </View>
-      </Modal>
+      </DraggableBottomSheet>
 
       <LocationPickerModal
         visible={mapPickerOpen}

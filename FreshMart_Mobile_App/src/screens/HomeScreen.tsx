@@ -44,6 +44,7 @@ import { CategoryIcon } from "../components/CategoryIcon";
 import { ProductCard } from "../components/ProductCard";
 import { FlashDealsBanner } from "../components/FlashDealsBanner";
 import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
+import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerAddresses,
@@ -471,79 +472,73 @@ export function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* Delivery Address Picker Modal */}
-      <Modal
+      {/* Delivery Address Picker Draggable Sheet */}
+      <DraggableBottomSheet
         visible={addressModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddressModalOpen(false)}
+        onClose={() => setAddressModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Delivery Address</Text>
-              <TouchableOpacity onPress={() => setAddressModalOpen(false)}>
-                <X size={20} color={COLORS.slate[500]} />
-              </TouchableOpacity>
-            </View>
-
-            {addresses.length === 0 ? (
-              <Text style={styles.emptyAddrText}>
-                No saved addresses yet. Add a delivery address in your Account settings.
-              </Text>
-            ) : (
-              <View style={{ gap: 8, marginBottom: 14 }}>
-                {addresses.map((addr) => {
-                  const text = `${addr.address}${addr.apartment ? `, ${addr.apartment}` : ""}`;
-                  const active = selectedAddressText === text;
-                  return (
-                    <TouchableOpacity
-                      key={addr.id}
-                      onPress={() => {
-                        setSelectedAddressText(text);
-                        setAddressModalOpen(false);
-                      }}
-                      style={[styles.addrOption, active && styles.addrOptionActive]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.addrOptionLabel}>{addr.label}</Text>
-                        <Text style={styles.addrOptionText}>{text}</Text>
-                        <Text style={styles.addrOptionSub}>
-                          {addr.city}, {addr.state} {addr.zip_code}
-                        </Text>
-                      </View>
-                      {active ? <Check size={16} color={COLORS.fresh[600]} /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            <TouchableOpacity
-              onPress={() => {
-                setAddressModalOpen(false);
-                setTimeout(() => setMapPickerOpen(true), 220);
-              }}
-              activeOpacity={0.9}
-              style={styles.mapPickBtn}
-            >
-              <Map size={16} color={COLORS.white} />
-              <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
-              <ArrowRight size={15} color={COLORS.white} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                setAddressModalOpen(false);
-                navigateToTab("AccountTab", { tab: "addresses" });
-              }}
-              style={styles.manageAddrBtn}
-            >
-              <Text style={styles.manageAddrText}>Manage Saved Addresses</Text>
-            </TouchableOpacity>
-          </View>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>Select Delivery Address</Text>
+          <TouchableOpacity onPress={() => setAddressModalOpen(false)}>
+            <X size={20} color={COLORS.slate[500]} />
+          </TouchableOpacity>
         </View>
-      </Modal>
+
+        {addresses.length === 0 ? (
+          <Text style={styles.emptyAddrText}>
+            No saved addresses yet. Add a delivery address in your Account settings.
+          </Text>
+        ) : (
+          <View style={{ gap: 8, marginBottom: 14 }}>
+            {addresses.map((addr) => {
+              const text = `${addr.address}${addr.apartment ? `, ${addr.apartment}` : ""}`;
+              const active = selectedAddressText === text;
+              return (
+                <TouchableOpacity
+                  key={addr.id}
+                  onPress={() => {
+                    setSelectedAddressText(text);
+                    setAddressModalOpen(false);
+                  }}
+                  style={[styles.addrOption, active && styles.addrOptionActive]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.addrOptionLabel}>{addr.label}</Text>
+                    <Text style={styles.addrOptionText}>{text}</Text>
+                    <Text style={styles.addrOptionSub}>
+                      {addr.city}, {addr.state} {addr.zip_code}
+                    </Text>
+                  </View>
+                  {active ? <Check size={16} color={COLORS.fresh[600]} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        <TouchableOpacity
+          onPress={() => {
+            setAddressModalOpen(false);
+            setTimeout(() => setMapPickerOpen(true), 240);
+          }}
+          activeOpacity={0.9}
+          style={styles.mapPickBtn}
+        >
+          <Map size={16} color={COLORS.white} />
+          <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
+          <ArrowRight size={15} color={COLORS.white} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => {
+            setAddressModalOpen(false);
+            navigateToTab("AccountTab", { tab: "addresses" });
+          }}
+          style={styles.manageAddrBtn}
+        >
+          <Text style={styles.manageAddrText}>Manage Saved Addresses</Text>
+        </TouchableOpacity>
+      </DraggableBottomSheet>
 
       <LocationPickerModal
         visible={mapPickerOpen}

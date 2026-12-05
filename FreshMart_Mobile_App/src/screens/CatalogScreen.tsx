@@ -28,6 +28,7 @@ import {
 import { Category, MainTabParamList, Product, RootStackParamList, Store } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { ProductCard } from "../components/ProductCard";
+import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerWishlistIds,
@@ -356,110 +357,104 @@ export function CatalogScreen() {
         )}
       </ScrollView>
 
-      {/* Filter & Sort Bottom Sheet */}
-      <Modal
+      {/* Filter & Sort Draggable Bottom Sheet */}
+      <DraggableBottomSheet
         visible={filterModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setFilterModalOpen(false)}
+        onClose={() => setFilterModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter &amp; Sort Groceries</Text>
-              <TouchableOpacity onPress={() => setFilterModalOpen(false)}>
-                <X size={20} color={COLORS.slate[500]} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 460 }}>
-              {/* Sort By */}
-              <Text style={styles.sheetLabel}>SORT BY</Text>
-              <View style={styles.optionGrid}>
-                {[
-                  { id: "featured", label: "Featured Picks" },
-                  { id: "rating", label: "Highest Rated" },
-                  { id: "price-low", label: "Price: Low → High" },
-                  { id: "price-high", label: "Price: High → Low" },
-                ].map((opt) => {
-                  const active = sortBy === opt.id;
-                  return (
-                    <TouchableOpacity
-                      key={opt.id}
-                      onPress={() => setSortBy(opt.id as any)}
-                      style={[styles.sheetChip, active && styles.sheetChipActive]}
-                    >
-                      <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* Max Price */}
-              <Text style={[styles.sheetLabel, { marginTop: 18 }]}>
-                MAX PRICE: ${maxPrice.toFixed(2)}
-              </Text>
-              <View style={styles.optionGrid}>
-                {[10, 20, 30, 50].map((val) => {
-                  const active = maxPrice === val;
-                  return (
-                    <TouchableOpacity
-                      key={val}
-                      onPress={() => setMaxPrice(val)}
-                      style={[styles.sheetChip, active && styles.sheetChipActive]}
-                    >
-                      <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
-                        Under ${val}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* Vendor Store */}
-              <Text style={[styles.sheetLabel, { marginTop: 18 }]}>VENDOR STORE</Text>
-              <View style={{ gap: 6 }}>
-                <TouchableOpacity
-                  onPress={() => setSelectedStore("all")}
-                  style={[styles.storeOpt, selectedStore === "all" && styles.storeOptActive]}
-                >
-                  <Text style={styles.storeOptText}>All Stores ({stores.length})</Text>
-                  {selectedStore === "all" ? <Check size={15} color={COLORS.fresh[600]} /> : null}
-                </TouchableOpacity>
-                {stores.map((s) => {
-                  const active = selectedStore === s.id;
-                  return (
-                    <TouchableOpacity
-                      key={s.id}
-                      onPress={() => setSelectedStore(s.id)}
-                      style={[styles.storeOpt, active && styles.storeOptActive]}
-                    >
-                      <Text style={styles.storeOptText}>{s.name}</Text>
-                      {active ? <Check size={15} color={COLORS.fresh[600]} /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
-            <View style={styles.sheetFooter}>
-              <TouchableOpacity onPress={resetFilters} style={styles.sheetResetBtn}>
-                <Text style={styles.sheetResetText}>Reset</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setFilterModalOpen(false)}
-                style={styles.sheetApplyBtn}
-              >
-                <Text style={styles.sheetApplyText}>
-                  Show {filteredProducts.length} Items
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>Filter &amp; Sort Groceries</Text>
+          <TouchableOpacity onPress={() => setFilterModalOpen(false)}>
+            <X size={20} color={COLORS.slate[500]} />
+          </TouchableOpacity>
         </View>
-      </Modal>
+
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 440 }}>
+          {/* Sort By */}
+          <Text style={styles.sheetLabel}>SORT BY</Text>
+          <View style={styles.optionGrid}>
+            {[
+              { id: "featured", label: "Featured Picks" },
+              { id: "rating", label: "Highest Rated" },
+              { id: "price-low", label: "Price: Low → High" },
+              { id: "price-high", label: "Price: High → Low" },
+            ].map((opt) => {
+              const active = sortBy === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  onPress={() => setSortBy(opt.id as any)}
+                  style={[styles.sheetChip, active && styles.sheetChipActive]}
+                >
+                  <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Max Price */}
+          <Text style={[styles.sheetLabel, { marginTop: 18 }]}>
+            MAX PRICE: ${maxPrice.toFixed(2)}
+          </Text>
+          <View style={styles.optionGrid}>
+            {[10, 20, 30, 50].map((val) => {
+              const active = maxPrice === val;
+              return (
+                <TouchableOpacity
+                  key={val}
+                  onPress={() => setMaxPrice(val)}
+                  style={[styles.sheetChip, active && styles.sheetChipActive]}
+                >
+                  <Text style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>
+                    Under ${val}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Vendor Store */}
+          <Text style={[styles.sheetLabel, { marginTop: 18 }]}>VENDOR STORE</Text>
+          <View style={{ gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => setSelectedStore("all")}
+              style={[styles.storeOpt, selectedStore === "all" && styles.storeOptActive]}
+            >
+              <Text style={styles.storeOptText}>All Stores ({stores.length})</Text>
+              {selectedStore === "all" ? <Check size={15} color={COLORS.fresh[600]} /> : null}
+            </TouchableOpacity>
+            {stores.map((s) => {
+              const active = selectedStore === s.id;
+              return (
+                <TouchableOpacity
+                  key={s.id}
+                  onPress={() => setSelectedStore(s.id)}
+                  style={[styles.storeOpt, active && styles.storeOptActive]}
+                >
+                  <Text style={styles.storeOptText}>{s.name}</Text>
+                  {active ? <Check size={15} color={COLORS.fresh[600]} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ScrollView>
+
+        <View style={styles.sheetFooter}>
+          <TouchableOpacity onPress={resetFilters} style={styles.sheetResetBtn}>
+            <Text style={styles.sheetResetText}>Reset</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setFilterModalOpen(false)}
+            style={styles.sheetApplyBtn}
+          >
+            <Text style={styles.sheetApplyText}>
+              Show {filteredProducts.length} Items
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </DraggableBottomSheet>
     </SafeAreaView>
   );
 }
