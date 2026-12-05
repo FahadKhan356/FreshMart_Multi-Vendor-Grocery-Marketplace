@@ -1,7 +1,9 @@
 import React from "react";
+import { View, StyleSheet } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Home, LayoutGrid, Store, ShoppingBasket, User } from "lucide-react-native";
 import { MainTabParamList, RootStackParamList } from "../types";
 import { useAuthStore } from "../store/authStore";
@@ -19,15 +21,32 @@ import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { OrderSuccessScreen } from "../screens/OrderSuccessScreen";
 import { AccountScreen } from "../screens/AccountScreen";
 import { RefundsScreen } from "../screens/RefundsScreen";
-import { COLORS, FONTS } from "../theme/theme";
+import { COLORS, FONTS, RADII } from "../theme/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+function TabIconWrap({
+  focused,
+  children,
+}: {
+  focused: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+      {children}
+    </View>
+  );
+}
+
 function MainTabs() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const cartItems = useCartStore((s) => s.items);
   const cartCount = user ? cartItems.reduce((sum, i) => sum + i.quantity, 0) : 0;
+
+  const bottomPadding = Math.max(insets.bottom, 10);
 
   return (
     <Tab.Navigator
@@ -35,16 +54,34 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: COLORS.fresh[600],
         tabBarInactiveTintColor: COLORS.slate[400],
+        tabBarItemStyle: {
+          paddingVertical: 2,
+          justifyContent: "center",
+          alignItems: "center",
+        },
+        tabBarIconStyle: {
+          marginTop: 2,
+          marginBottom: 2,
+        },
         tabBarLabelStyle: {
           fontFamily: FONTS.bold,
-          fontSize: 10.5,
-          marginBottom: 4,
+          fontSize: 11,
+          marginTop: 3,
+          marginBottom: 0,
         },
         tabBarStyle: {
           backgroundColor: COLORS.white,
+          borderTopWidth: 1,
           borderTopColor: COLORS.slate[200],
-          height: 64,
-          paddingTop: 6,
+          height: 66 + bottomPadding,
+          paddingTop: 8,
+          paddingBottom: bottomPadding,
+          paddingHorizontal: 10,
+          shadowColor: "#0f172a",
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.05,
+          shadowRadius: 12,
+          elevation: 8,
         },
       }}
     >
@@ -53,7 +90,11 @@ function MainTabs() {
         component={HomeScreen}
         options={{
           tabBarLabel: "Home",
-          tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <Home size={20} color={color} strokeWidth={focused ? 2.4 : 2} />
+            </TabIconWrap>
+          ),
         }}
       />
       <Tab.Screen
@@ -61,7 +102,11 @@ function MainTabs() {
         component={CatalogScreen}
         options={{
           tabBarLabel: "Aisles",
-          tabBarIcon: ({ color, size }) => <LayoutGrid size={size - 2} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <LayoutGrid size={20} color={color} strokeWidth={focused ? 2.4 : 2} />
+            </TabIconWrap>
+          ),
         }}
       />
       <Tab.Screen
@@ -69,7 +114,11 @@ function MainTabs() {
         component={StoresScreen}
         options={{
           tabBarLabel: "Stores",
-          tabBarIcon: ({ color, size }) => <Store size={size - 2} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <Store size={20} color={color} strokeWidth={focused ? 2.4 : 2} />
+            </TabIconWrap>
+          ),
         }}
       />
       <Tab.Screen
@@ -83,8 +132,16 @@ function MainTabs() {
             color: COLORS.white,
             fontFamily: FONTS.extrabold,
             fontSize: 10,
+            minWidth: 18,
+            height: 18,
+            lineHeight: 17,
+            top: -2,
           },
-          tabBarIcon: ({ color, size }) => <ShoppingBasket size={size - 2} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <ShoppingBasket size={20} color={color} strokeWidth={focused ? 2.4 : 2} />
+            </TabIconWrap>
+          ),
         }}
       />
       <Tab.Screen
@@ -92,7 +149,11 @@ function MainTabs() {
         component={AccountScreen}
         options={{
           tabBarLabel: "Account",
-          tabBarIcon: ({ color, size }) => <User size={size - 2} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <User size={20} color={color} strokeWidth={focused ? 2.4 : 2} />
+            </TabIconWrap>
+          ),
         }}
       />
     </Tab.Navigator>
@@ -124,3 +185,16 @@ export function AppNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWrap: {
+    width: 44,
+    height: 30,
+    borderRadius: RADII.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconWrapActive: {
+    backgroundColor: COLORS.fresh[50],
+  },
+});
