@@ -16,6 +16,7 @@ import * as WebBrowser from "expo-web-browser";
 import {
   ArrowLeft,
   MapPin,
+  Map,
   Clock,
   CreditCard,
   Banknote,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react-native";
 import { CustomerAddress, RootStackParamList } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
+import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
 import {
@@ -91,6 +93,18 @@ export function CheckoutScreen({ navigation }: Props) {
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
+
+  const handleLocationPicked = (loc: PickedLocation) => {
+    setAddress((prev) => ({
+      ...prev,
+      address: loc.address,
+      city: loc.city || prev.city,
+      state: loc.state || prev.state,
+      zipCode: loc.zipCode || prev.zipCode,
+    }));
+    setEditingAddress(true);
+  };
 
   useEffect(() => {
     if (!user) {
@@ -255,6 +269,16 @@ export function CheckoutScreen({ navigation }: Props) {
                 <Text style={styles.editLinkText}>{editingAddress ? "Done" : "Edit"}</Text>
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              onPress={() => setMapPickerOpen(true)}
+              activeOpacity={0.85}
+              style={styles.mapPickBtn}
+            >
+              <Map size={16} color={COLORS.fresh[700]} />
+              <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
+              <ArrowRight size={14} color={COLORS.fresh[700]} />
+            </TouchableOpacity>
 
             {savedAddresses.length > 0 && !editingAddress ? (
               <View style={{ gap: 8 }}>
@@ -521,6 +545,12 @@ export function CheckoutScreen({ navigation }: Props) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <LocationPickerModal
+        visible={mapPickerOpen}
+        onClose={() => setMapPickerOpen(false)}
+        onConfirm={handleLocationPicked}
+      />
     </SafeAreaView>
   );
 }
@@ -613,6 +643,24 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     fontSize: 12,
     color: COLORS.fresh[600],
+  },
+  mapPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: COLORS.fresh[50],
+    borderWidth: 1,
+    borderColor: COLORS.fresh[200],
+    borderRadius: RADII.md,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 8,
+  },
+  mapPickText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    color: COLORS.fresh[800],
   },
   addrOption: {
     flexDirection: "row",

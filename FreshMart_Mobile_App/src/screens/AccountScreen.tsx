@@ -17,6 +17,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   Package,
   MapPin,
+  Map,
   CreditCard,
   Heart,
   Star,
@@ -41,6 +42,7 @@ import {
   WishlistEntry,
 } from "../types";
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
+import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
 import {
@@ -78,6 +80,7 @@ export function AccountScreen() {
 
   // Address modal state
   const [addrModalOpen, setAddrModalOpen] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [editingAddrId, setEditingAddrId] = useState<string | null>(null);
   const [savingAddr, setSavingAddr] = useState(false);
   const [addrForm, setAddrForm] = useState({
@@ -702,6 +705,19 @@ export function AccountScreen() {
               </TouchableOpacity>
             </View>
 
+            <TouchableOpacity
+              onPress={() => {
+                setAddrModalOpen(false);
+                setTimeout(() => setMapPickerOpen(true), 220);
+              }}
+              activeOpacity={0.85}
+              style={styles.mapPickBtn}
+            >
+              <Map size={16} color={COLORS.fresh[700]} />
+              <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
+              <ArrowRight size={14} color={COLORS.fresh[700]} />
+            </TouchableOpacity>
+
             <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
               <View style={{ gap: 10 }}>
                 <TextInput
@@ -784,6 +800,23 @@ export function AccountScreen() {
           </View>
         </View>
       </Modal>
+
+      <LocationPickerModal
+        visible={mapPickerOpen}
+        onClose={() => {
+          setMapPickerOpen(false);
+          setTimeout(() => setAddrModalOpen(true), 220);
+        }}
+        onConfirm={(loc: PickedLocation) => {
+          setAddrForm((prev) => ({
+            ...prev,
+            address: loc.address,
+            city: loc.city || prev.city,
+            state: loc.state || prev.state,
+            zipCode: loc.zipCode || prev.zipCode,
+          }));
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1381,6 +1414,24 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extrabold,
     fontSize: 17,
     color: COLORS.slate[900],
+  },
+  mapPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: COLORS.fresh[50],
+    borderWidth: 1,
+    borderColor: COLORS.fresh[200],
+    borderRadius: RADII.md,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 8,
+  },
+  mapPickText: {
+    flex: 1,
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    color: COLORS.fresh[800],
   },
   input: {
     backgroundColor: COLORS.slate[50],

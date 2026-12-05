@@ -15,6 +15,7 @@ import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   MapPin,
+  Map,
   ChevronDown,
   Bell,
   Search,
@@ -42,6 +43,7 @@ import { BrandLogo } from "../components/BrandLogo";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { ProductCard } from "../components/ProductCard";
 import { FlashDealsBanner } from "../components/FlashDealsBanner";
+import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS, FALLBACK_STORES } from "../data/fallbackData";
 import {
   getCustomerAddresses,
@@ -74,6 +76,7 @@ export function HomeScreen() {
   const [productFilter, setProductFilter] = useState<"all" | "organic" | "local">("all");
   const [refreshing, setRefreshing] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -519,6 +522,19 @@ export function HomeScreen() {
             <TouchableOpacity
               onPress={() => {
                 setAddressModalOpen(false);
+                setTimeout(() => setMapPickerOpen(true), 220);
+              }}
+              activeOpacity={0.9}
+              style={styles.mapPickBtn}
+            >
+              <Map size={16} color={COLORS.white} />
+              <Text style={styles.mapPickText}>Pick Location on OpenStreetMap</Text>
+              <ArrowRight size={15} color={COLORS.white} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setAddressModalOpen(false);
                 navigateToTab("AccountTab", { tab: "addresses" });
               }}
               style={styles.manageAddrBtn}
@@ -528,6 +544,15 @@ export function HomeScreen() {
           </View>
         </View>
       </Modal>
+
+      <LocationPickerModal
+        visible={mapPickerOpen}
+        onClose={() => setMapPickerOpen(false)}
+        onConfirm={(loc: PickedLocation) => {
+          const shortDisplay = [loc.address, loc.city].filter(Boolean).join(", ");
+          setSelectedAddressText(shortDisplay || loc.fullDisplay);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1117,6 +1142,22 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: RADII.md,
     alignItems: "center",
+  },
+  mapPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.fresh[600],
+    paddingVertical: 13,
+    borderRadius: RADII.md,
+    marginBottom: 10,
+    ...SHADOWS.fresh,
+  },
+  mapPickText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    color: COLORS.white,
   },
   manageAddrText: {
     fontFamily: FONTS.bold,

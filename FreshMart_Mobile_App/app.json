@@ -22,6 +22,12 @@
     "plugins": [
       "expo-font",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FreshMart to pin your exact delivery address on the map."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow FreshMart to access your photos to attach produce evidence for Freshness Guarantee claims.",
