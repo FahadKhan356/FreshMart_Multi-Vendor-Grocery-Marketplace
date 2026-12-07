@@ -24,6 +24,9 @@ interface ProductCardProps {
   width?: number;
 }
 
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80";
+
 export function ProductCard({
   product,
   initialWishlisted = false,
@@ -33,7 +36,15 @@ export function ProductCard({
 }: ProductCardProps) {
   const [wishlisted, setWishlisted] = useState(initialWishlisted);
   const [justAdded, setJustAdded] = useState(false);
-  const [imgLoading, setImgLoading] = useState(true);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgLoaded(false);
+    setImgFailed(false);
+    const timer = setTimeout(() => setImgLoaded(true), 2000);
+    return () => clearTimeout(timer);
+  }, [product.image]);
 
   const items = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
@@ -90,18 +101,22 @@ export function ProductCard({
     >
       <View>
         <View style={styles.imageContainer}>
-          <Image
-            source={{ uri: product.image }}
-            style={styles.image}
-            resizeMode="cover"
-            onLoadStart={() => setImgLoading(true)}
-            onLoadEnd={() => setImgLoading(false)}
-          />
-          {imgLoading ? (
-            <View style={styles.imgLoader}>
+          {!imgLoaded ? (
+            <View style={styles.imgLoader} pointerEvents="none">
               <ActivityIndicator size="small" color={COLORS.fresh[600]} />
             </View>
           ) : null}
+          <Image
+            source={{ uri: imgFailed || !product.image ? FALLBACK_IMAGE : product.image }}
+            style={styles.image}
+            resizeMode="cover"
+            onLoad={() => setImgLoaded(true)}
+            onLoadEnd={() => setImgLoaded(true)}
+            onError={() => {
+              setImgFailed(true);
+              setImgLoaded(true);
+            }}
+          />
 
           <View style={styles.topLeftBadges}>
             {product.discountBadge ? (

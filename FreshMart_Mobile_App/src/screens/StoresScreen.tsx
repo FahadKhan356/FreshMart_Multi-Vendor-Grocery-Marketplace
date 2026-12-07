@@ -31,7 +31,7 @@ export function StoresScreen() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
-  const { onScroll, contextValue } = useScrollRevealController();
+  const { onScroll, notifyAll, contextValue } = useScrollRevealController();
 
   const loadStores = useCallback(async () => {
     try {
@@ -46,7 +46,9 @@ export function StoresScreen() {
     useCallback(() => {
       setFocusKey((k) => k + 1);
       loadStores();
-    }, [loadStores])
+      const t = setTimeout(notifyAll, 120);
+      return () => clearTimeout(t);
+    }, [loadStores, notifyAll])
   );
 
   const onRefresh = async () => {

@@ -71,7 +71,7 @@ export function CatalogScreen() {
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const { onScroll, contextValue } = useScrollRevealController();
+  const { onScroll, notifyAll, contextValue } = useScrollRevealController();
 
   useEffect(() => {
     if (route.params?.category !== undefined) setSelectedCategory(route.params.category || "all");
@@ -101,7 +101,9 @@ export function CatalogScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
-    }, [loadData])
+      const t = setTimeout(notifyAll, 120);
+      return () => clearTimeout(t);
+    }, [loadData, notifyAll])
   );
 
   const onRefresh = async () => {
