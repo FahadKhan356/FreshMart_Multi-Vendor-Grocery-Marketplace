@@ -1,5 +1,5 @@
-import React from "react";
-import { View, StyleSheet } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Animated, StyleSheet } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -40,10 +40,36 @@ function TabIconWrap({
   focused: boolean;
   children: React.ReactNode;
 }) {
+  const scale = useRef(new Animated.Value(focused ? 1 : 0.94)).current;
+
+  useEffect(() => {
+    if (focused) {
+      scale.setValue(0.82);
+      Animated.spring(scale, {
+        toValue: 1,
+        speed: 22,
+        bounciness: 14,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(scale, {
+        toValue: 0.94,
+        duration: 160,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [focused, scale]);
+
   return (
-    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+    <Animated.View
+      style={[
+        styles.iconWrap,
+        focused && styles.iconWrapActive,
+        { transform: [{ scale }] },
+      ]}
+    >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 

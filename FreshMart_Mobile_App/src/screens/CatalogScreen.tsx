@@ -316,10 +316,11 @@ export function CatalogScreen() {
             {filteredProducts.map((p, idx) => (
               <ScrollReveal
                 key={p.id}
-                delay={idx % 2 === 1 ? 95 : 0}
-                duration={600}
-                distance={40}
-                scaleFrom={0.92}
+                variant={idx % 2 === 0 ? "left" : "right"}
+                delay={idx % 2 === 1 ? 80 : 0}
+                duration={560}
+                distance={28}
+                scaleFrom={0.94}
                 triggerKey={`${selectedCategory}-${selectedStore}-${sortBy}-${organicOnly}-${dealsOnly}`}
               >
                 <ProductCard

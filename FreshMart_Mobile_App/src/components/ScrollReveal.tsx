@@ -4,24 +4,20 @@ import React, {
   useEffect,
   useRef,
   useCallback,
-  useState,
 } from "react";
 import {
-  ActivityIndicator,
   Animated,
   Dimensions,
   Easing,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleProp,
-  StyleSheet,
   View,
   ViewStyle,
 } from "react-native";
-import { COLORS, RADII } from "../theme/theme";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
-const SMOOTH_EASE = Easing.bezier(0.16, 1, 0.3, 1);
+const SMOOTH_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 type Listener = () => void;
 
@@ -40,9 +36,9 @@ export function useScrollRevealController() {
   }, []);
 
   const onScroll = useCallback(
-    (_e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    (_e?: NativeSyntheticEvent<NativeScrollEvent>) => {
       const now = Date.now();
-      if (now - lastCheckRef.current < 32) return;
+      if (now - lastCheckRef.current < 24) return;
       lastCheckRef.current = now;
       notifyAll();
     },
@@ -81,6 +77,7 @@ interface ScrollRevealProps {
   duration?: number;
   distance?: number;
   scaleFrom?: number;
+  variant?: "up" | "left" | "right" | "scale";
   triggerKey?: string | number;
   style?: StyleProp<ViewStyle>;
 }
@@ -88,64 +85,70 @@ interface ScrollRevealProps {
 export function ScrollReveal({
   children,
   delay = 0,
-  duration = 600,
-  distance = 36,
-  scaleFrom = 0.94,
+  duration = 560,
+  distance = 28,
+  scaleFrom = 0.95,
+  variant = "up",
   triggerKey,
   style,
 }: ScrollRevealProps) {
   const ctx = useContext(ScrollRevealContext);
   const viewRef = useRef<View>(null);
   const revealedRef = useRef(false);
-  const [showPlaceholder, setShowPlaceholder] = useState(true);
+
+  const initialX = variant === "left" ? -14 : variant === "right" ? 14 : 0;
+  const initialY = variant === "scale" ? 10 : distance;
 
   const opacity = useRef(new Animated.Value(0)).current;
-  const placeholderOpacity = useRef(new Animated.Value(1)).current;
-  const translateY = useRef(new Animated.Value(distance)).current;
+  const translateY = useRef(new Animated.Value(initialY)).current;
+  const translateX = useRef(new Animated.Value(initialX)).current;
   const scale = useRef(new Animated.Value(scaleFrom)).current;
 
   const playReveal = useCallback(() => {
     if (revealedRef.current) return;
     revealedRef.current = true;
 
-    Animated.parallel([
-      Animated.timing(placeholderOpacity, {
-        toValue: 0,
-        duration: 240,
-        delay,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: Math.round(duration * 0.85),
-        delay,
-        easing: SMOOTH_EASE,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration,
-        delay,
-        easing: SMOOTH_EASE,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scale, {
-        toValue: 1,
-        duration,
-        delay,
-        easing: SMOOTH_EASE,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setShowPlaceholder(false);
-    });
-  }, [delay, duration, opacity, placeholderOpacity, scale, translateY]);
+    const startAnim = () => {
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: Math.round(duration * 0.78),
+          easing: SMOOTH_EASE,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          tension: 54,
+          friction: 9.5,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateX, {
+          toValue: 0,
+          tension: 58,
+          friction: 10,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          tension: 62,
+          friction: 9,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    };
+
+    if (delay > 0) {
+      setTimeout(startAnim, delay);
+    } else {
+      startAnim();
+    }
+  }, [delay, duration, opacity, scale, translateX, translateY]);
 
   const checkInView = useCallback(() => {
     if (revealedRef.current || !viewRef.current) return;
     viewRef.current.measureInWindow((_x, y, _w, h) => {
       if (revealedRef.current) return;
-      const isVisible = (h > 0 || y !== 0) && y < SCREEN_HEIGHT + 20 && y + h > -40;
+      const isVisible = (h > 0 || y !== 0) && y < SCREEN_HEIGHT + 40 && y + h > -60;
       if (isVisible) {
         playReveal();
       }
@@ -154,14 +157,13 @@ export function ScrollReveal({
 
   useEffect(() => {
     revealedRef.current = false;
-    setShowPlaceholder(true);
     opacity.setValue(0);
-    placeholderOpacity.setValue(1);
-    translateY.setValue(distance);
+    translateY.setValue(initialY);
+    translateX.setValue(initialX);
     scale.setValue(scaleFrom);
 
-    const t1 = setTimeout(checkInView, 50);
-    const t2 = setTimeout(checkInView, 220);
+    const t1 = setTimeout(checkInView, 40);
+    const t2 = setTimeout(checkInView, 180);
 
     const unsubscribe = ctx ? ctx.subscribe(checkInView) : undefined;
 
@@ -170,32 +172,14 @@ export function ScrollReveal({
       clearTimeout(t2);
       unsubscribe?.();
     };
-  }, [
-    ctx,
-    checkInView,
-    distance,
-    opacity,
-    placeholderOpacity,
-    scale,
-    scaleFrom,
-    translateY,
-    triggerKey,
-  ]);
+  }, [ctx, checkInView, initialX, initialY, opacity, scale, scaleFrom, translateX, translateY, triggerKey]);
 
   return (
-    <View ref={viewRef} collapsable={false} onLayout={checkInView} style={[styles.wrap, style]}>
-      {showPlaceholder ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.shimmerOverlay, { opacity: placeholderOpacity }]}
-        >
-          <ActivityIndicator size="small" color={COLORS.fresh[500]} />
-        </Animated.View>
-      ) : null}
+    <View ref={viewRef} collapsable={false} onLayout={checkInView} style={style}>
       <Animated.View
         style={{
           opacity,
-          transform: [{ translateY }, { scale }],
+          transform: [{ translateY }, { translateX }, { scale }],
         }}
       >
         {children}
@@ -203,18 +187,3 @@ export function ScrollReveal({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    position: "relative",
-  },
-  shimmerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.slate[100],
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: COLORS.slate[200],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

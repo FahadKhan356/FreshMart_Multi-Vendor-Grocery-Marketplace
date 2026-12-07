@@ -3,38 +3,50 @@ import {
   View,
   Text,
   Animated,
+  Easing,
   ActivityIndicator,
   StyleSheet,
   Dimensions,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, FONTS, RADII } from "../theme/theme";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const GRID_CARD_WIDTH = (SCREEN_WIDTH - 42) / 2;
 
-function usePulseAnimation() {
-  const pulse = useRef(new Animated.Value(0.45)).current;
+function ShimmerBar({ style }: { style: any }) {
+  const translateX = useRef(new Animated.Value(-160)).current;
 
   useEffect(() => {
     const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 0.95,
-          duration: 650,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.45,
-          duration: 650,
-          useNativeDriver: true,
-        }),
-      ])
+      Animated.timing(translateX, {
+        toValue: 260,
+        duration: 1150,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      })
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [translateX]);
 
-  return pulse;
+  return (
+    <View style={[style, { overflow: "hidden", backgroundColor: COLORS.slate[200] }]}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFillObject,
+          { width: 140, transform: [{ translateX }] },
+        ]}
+      >
+        <LinearGradient
+          colors={["rgba(255,255,255,0)", "rgba(255,255,255,0.65)", "rgba(255,255,255,0)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </Animated.View>
+    </View>
+  );
 }
 
 export function SectionLoadingPill({ label = "Loading fresh items..." }: { label?: string }) {
@@ -47,25 +59,20 @@ export function SectionLoadingPill({ label = "Loading fresh items..." }: { label
 }
 
 export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
-  const pulse = usePulseAnimation();
-
   return (
     <View style={{ gap: 12 }}>
       <SectionLoadingPill label="Fetching fresh farm groceries..." />
       <View style={styles.grid}>
         {Array.from({ length: count }).map((_, idx) => (
-          <Animated.View
-            key={idx}
-            style={[styles.prodCard, { width: GRID_CARD_WIDTH, opacity: pulse }]}
-          >
-            <View style={styles.prodImgStub} />
-            <View style={styles.lineShort} />
-            <View style={styles.lineMed} />
+          <View key={idx} style={[styles.prodCard, { width: GRID_CARD_WIDTH }]}>
+            <ShimmerBar style={styles.prodImgStub} />
+            <ShimmerBar style={styles.lineShort} />
+            <ShimmerBar style={styles.lineMed} />
             <View style={styles.prodFooterStub}>
-              <View style={styles.priceStub} />
-              <View style={styles.btnStub} />
+              <ShimmerBar style={styles.priceStub} />
+              <ShimmerBar style={styles.btnStub} />
             </View>
-          </Animated.View>
+          </View>
         ))}
       </View>
     </View>
@@ -73,20 +80,18 @@ export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
 }
 
 export function StoreHorizontalSkeleton({ count = 2 }: { count?: number }) {
-  const pulse = usePulseAnimation();
-
   return (
     <View style={{ gap: 10 }}>
       <SectionLoadingPill label="Loading verified local stores..." />
       <View style={styles.horizRow}>
         {Array.from({ length: count }).map((_, idx) => (
-          <Animated.View key={idx} style={[styles.horizStoreCard, { opacity: pulse }]}>
-            <View style={styles.horizBannerStub} />
+          <View key={idx} style={styles.horizStoreCard}>
+            <ShimmerBar style={styles.horizBannerStub} />
             <View style={{ padding: 12, gap: 8 }}>
-              <View style={styles.lineMed} />
-              <View style={styles.lineLong} />
+              <ShimmerBar style={styles.lineMed} />
+              <ShimmerBar style={styles.lineLong} />
             </View>
-          </Animated.View>
+          </View>
         ))}
       </View>
     </View>
@@ -94,20 +99,18 @@ export function StoreHorizontalSkeleton({ count = 2 }: { count?: number }) {
 }
 
 export function StoreListSkeleton({ count = 3 }: { count?: number }) {
-  const pulse = usePulseAnimation();
-
   return (
     <View style={{ gap: 14 }}>
       <SectionLoadingPill label="Loading partner farms & stores..." />
       {Array.from({ length: count }).map((_, idx) => (
-        <Animated.View key={idx} style={[styles.fullStoreCard, { opacity: pulse }]}>
-          <View style={styles.fullBannerStub} />
+        <View key={idx} style={styles.fullStoreCard}>
+          <ShimmerBar style={styles.fullBannerStub} />
           <View style={{ padding: 16, gap: 8 }}>
-            <View style={styles.lineMed} />
-            <View style={styles.lineShort} />
-            <View style={styles.lineLong} />
+            <ShimmerBar style={styles.lineMed} />
+            <ShimmerBar style={styles.lineShort} />
+            <ShimmerBar style={styles.lineLong} />
           </View>
-        </Animated.View>
+        </View>
       ))}
     </View>
   );
@@ -148,25 +151,21 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 1,
     borderRadius: RADII.md,
-    backgroundColor: COLORS.slate[200],
   },
   lineShort: {
     width: "48%",
     height: 10,
     borderRadius: 5,
-    backgroundColor: COLORS.slate[200],
   },
   lineMed: {
     width: "82%",
     height: 13,
     borderRadius: 6,
-    backgroundColor: COLORS.slate[200],
   },
   lineLong: {
     width: "94%",
     height: 11,
     borderRadius: 5,
-    backgroundColor: COLORS.slate[100],
   },
   prodFooterStub: {
     flexDirection: "row",
@@ -181,13 +180,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 16,
     borderRadius: 6,
-    backgroundColor: COLORS.slate[200],
   },
   btnStub: {
     width: 56,
     height: 26,
     borderRadius: RADII.full,
-    backgroundColor: COLORS.fresh[100],
   },
   horizRow: {
     flexDirection: "row",
@@ -203,7 +200,6 @@ const styles = StyleSheet.create({
   },
   horizBannerStub: {
     height: 104,
-    backgroundColor: COLORS.slate[200],
   },
   fullStoreCard: {
     backgroundColor: COLORS.white,
@@ -214,6 +210,5 @@ const styles = StyleSheet.create({
   },
   fullBannerStub: {
     height: 136,
-    backgroundColor: COLORS.slate[200],
   },
 });

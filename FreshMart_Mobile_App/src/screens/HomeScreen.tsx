@@ -394,10 +394,11 @@ export function HomeScreen() {
               {filteredProducts.map((product, idx) => (
                 <ScrollReveal
                   key={product.id}
-                  delay={idx % 2 === 1 ? 100 : 0}
-                  duration={620}
-                  distance={42}
-                  scaleFrom={0.92}
+                  variant={idx % 2 === 0 ? "left" : "right"}
+                  delay={idx % 2 === 1 ? 85 : 0}
+                  duration={580}
+                  distance={30}
+                  scaleFrom={0.94}
                   triggerKey={`${user?.id || "guest"}-${productFilter}`}
                 >
                   <ProductCard

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  Animated,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Heart, Leaf, Minus, Plus, Star, Check } from "lucide-react-native";
@@ -15,6 +16,7 @@ import { formatPrice } from "../utils/format";
 import { useCartStore } from "../store/cartStore";
 import { useAuthStore } from "../store/authStore";
 import { toggleWishlistMobile } from "../lib/dataService";
+import { ScalePressable } from "./ScalePressable";
 
 interface ProductCardProps {
   product: Product;
@@ -39,12 +41,67 @@ export function ProductCard({
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
+  const heartScale = useRef(new Animated.Value(1)).current;
+  const addBtnScale = useRef(new Animated.Value(1)).current;
+  const imgOpacity = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
     setImgLoaded(false);
     setImgFailed(false);
-    const timer = setTimeout(() => setImgLoaded(true), 2000);
+    imgOpacity.setValue(0);
+    const timer = setTimeout(() => {
+      setImgLoaded(true);
+      Animated.timing(imgOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }).start();
+    }, 2000);
     return () => clearTimeout(timer);
-  }, [product.image]);
+  }, [product.image, imgOpacity]);
+
+  const handleImageReady = () => {
+    setImgLoaded(true);
+    Animated.timing(imgOpacity, {
+      toValue: 1,
+      duration: 260,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const bounceHeart = () => {
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.38,
+        speed: 45,
+        bounciness: 14,
+        useNativeDriver: true,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        speed: 28,
+        bounciness: 8,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const bounceAdd = () => {
+    Animated.sequence([
+      Animated.spring(addBtnScale, {
+        toValue: 0.86,
+        speed: 50,
+        bounciness: 0,
+        useNativeDriver: true,
+      }),
+      Animated.spring(addBtnScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 12,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
   const items = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
@@ -61,6 +118,7 @@ export function ProductCard({
 
   const handleAdd = () => {
     if (outOfStock) return;
+    bounceAdd();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     addItem({
       id: product.id,
@@ -81,6 +139,7 @@ export function ProductCard({
 
   const handleToggleWishlist = async () => {
     if (!user?.id) return;
+    bounceHeart();
     Haptics.selectionAsync().catch(() => {});
     const next = !wishlisted;
     setWishlisted(next);
@@ -94,8 +153,8 @@ export function ProductCard({
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
+    <ScalePressable
+      scaleTo={0.965}
       onPress={onPress}
       style={[styles.card, width ? { width } : styles.flexCard]}
     >
@@ -106,15 +165,15 @@ export function ProductCard({
               <ActivityIndicator size="small" color={COLORS.fresh[600]} />
             </View>
           ) : null}
-          <Image
+          <Animated.Image
             source={{ uri: imgFailed || !product.image ? FALLBACK_IMAGE : product.image }}
-            style={styles.image}
+            style={[styles.image, { opacity: imgOpacity }]}
             resizeMode="cover"
-            onLoad={() => setImgLoaded(true)}
-            onLoadEnd={() => setImgLoaded(true)}
+            onLoad={handleImageReady}
+            onLoadEnd={handleImageReady}
             onError={() => {
               setImgFailed(true);
-              setImgLoaded(true);
+              handleImageReady();
             }}
           />
 
@@ -137,11 +196,13 @@ export function ProductCard({
             activeOpacity={0.8}
             style={[styles.heartBtn, wishlisted && styles.heartBtnActive]}
           >
-            <Heart
-              size={15}
-              color={wishlisted ? COLORS.rose[500] : COLORS.slate[500]}
-              fill={wishlisted ? COLORS.rose[500] : "transparent"}
-            />
+            <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+              <Heart
+                size={15}
+                color={wishlisted ? COLORS.rose[500] : COLORS.slate[500]}
+                fill={wishlisted ? COLORS.rose[500] : "transparent"}
+              />
+            </Animated.View>
           </TouchableOpacity>
         </View>
 
@@ -174,27 +235,30 @@ export function ProductCard({
             <Text style={styles.outOfStockText}>Sold Out</Text>
           </View>
         ) : qty === 0 ? (
-          <TouchableOpacity
-            onPress={handleAdd}
-            activeOpacity={0.85}
-            style={[styles.addBtn, justAdded && styles.addBtnAdded]}
-          >
-            {justAdded ? (
-              <>
-                <Check size={13} color={COLORS.white} />
-                <Text style={styles.addBtnTextAdded}>Added</Text>
-              </>
-            ) : (
-              <>
-                <Plus size={13} color={COLORS.fresh[700]} />
-                <Text style={styles.addBtnText}>Add</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          <Animated.View style={{ transform: [{ scale: addBtnScale }] }}>
+            <TouchableOpacity
+              onPress={handleAdd}
+              activeOpacity={0.85}
+              style={[styles.addBtn, justAdded && styles.addBtnAdded]}
+            >
+              {justAdded ? (
+                <>
+                  <Check size={13} color={COLORS.white} />
+                  <Text style={styles.addBtnTextAdded}>Added</Text>
+                </>
+              ) : (
+                <>
+                  <Plus size={13} color={COLORS.fresh[700]} />
+                  <Text style={styles.addBtnText}>Add</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
         ) : (
-          <View style={styles.stepper}>
+          <Animated.View style={[styles.stepper, { transform: [{ scale: addBtnScale }] }]}>
             <TouchableOpacity
               onPress={() => {
+                bounceAdd();
                 Haptics.selectionAsync().catch(() => {});
                 updateQuantity(product.id, qty - 1);
               }}
@@ -205,6 +269,7 @@ export function ProductCard({
             <Text style={styles.stepQty}>{qty}</Text>
             <TouchableOpacity
               onPress={() => {
+                bounceAdd();
                 Haptics.selectionAsync().catch(() => {});
                 updateQuantity(product.id, qty + 1);
               }}
@@ -212,10 +277,10 @@ export function ProductCard({
             >
               <Plus size={12} color={COLORS.white} />
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         )}
       </View>
-    </TouchableOpacity>
+    </ScalePressable>
   );
 }
 

@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Image,
   TouchableOpacity,
   TextInput,
   StyleSheet,
   ActivityIndicator,
   Dimensions,
+  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -56,6 +56,18 @@ export function StoreDetailScreen({ navigation, route }: Props) {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const { onScroll, contextValue } = useScrollRevealController();
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const bannerTranslateY = scrollY.interpolate({
+    inputRange: [-120, 0, 220],
+    outputRange: [-30, 0, 75],
+    extrapolate: "clamp",
+  });
+  const bannerScale = scrollY.interpolate({
+    inputRange: [-120, 0, 220],
+    outputRange: [1.32, 1, 1.05],
+    extrapolate: "clamp",
+  });
 
   useEffect(() => {
     async function load() {
@@ -117,15 +129,24 @@ export function StoreDetailScreen({ navigation, route }: Props) {
   return (
     <View style={styles.container}>
       <ScrollRevealProvider value={contextValue}>
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        onScroll={onScroll}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true, listener: onScroll as any }
+        )}
         scrollEventThrottle={16}
       >
-        {/* Hero Banner */}
+        {/* Hero Banner with Scroll-Linked Parallax & Pull-to-Zoom */}
         <View style={styles.heroWrap}>
-          <Image source={{ uri: store.banner }} style={styles.heroBanner} />
+          <Animated.Image
+            source={{ uri: store.banner }}
+            style={[
+              styles.heroBanner,
+              { transform: [{ translateY: bannerTranslateY }, { scale: bannerScale }] },
+            ]}
+          />
           <LinearGradient
             colors={["rgba(2, 6, 23, 0.35)", "rgba(2, 6, 23, 0.85)"]}
             style={StyleSheet.absoluteFillObject}
@@ -253,10 +274,11 @@ export function StoreDetailScreen({ navigation, route }: Props) {
               {filteredProducts.map((p, idx) => (
                 <ScrollReveal
                   key={p.id}
-                  delay={idx % 2 === 1 ? 95 : 0}
-                  duration={620}
-                  distance={40}
-                  scaleFrom={0.92}
+                  variant={idx % 2 === 0 ? "left" : "right"}
+                  delay={idx % 2 === 1 ? 85 : 0}
+                  duration={580}
+                  distance={30}
+                  scaleFrom={0.94}
                   triggerKey={`${activeTab}-${search}`}
                 >
                   <ProductCard
@@ -270,7 +292,7 @@ export function StoreDetailScreen({ navigation, route }: Props) {
             </View>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
       </ScrollRevealProvider>
     </View>
   );
