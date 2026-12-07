@@ -142,8 +142,9 @@ export interface ActiveCoupon {
 }
 
 export type RootStackParamList = {
-  Login: { redirectTo?: string } | undefined;
+  Login: { redirectTo?: string; prefillEmail?: string } | undefined;
   Register: undefined;
+  ForgotPassword: { email?: string } | undefined;
   MainTabs: undefined;
   Search: { initialQuery?: string } | undefined;
   StoreDetail: { slug: string };

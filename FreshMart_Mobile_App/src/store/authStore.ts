@@ -27,6 +27,14 @@ interface AuthStore {
     password: string;
     phone?: string;
   }) => Promise<{ success: boolean; user?: AuthUser; error?: string }>;
+  requestPasswordReset: (
+    email: string
+  ) => Promise<{ success: boolean; isDemo?: boolean; message?: string; error?: string }>;
+  verifyAndResetPassword: (payload: {
+    email: string;
+    otp: string;
+    newPassword: string;
+  }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -151,6 +159,87 @@ export const useAuthStore = create<AuthStore>()(
         };
         set({ user: localUser });
         return { success: true, user: localUser };
+      },
+
+      requestPasswordReset: async (email) => {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!normalizedEmail || !normalizedEmail.includes("@")) {
+          return { success: false, error: "Please enter a valid email address." };
+        }
+
+        if (normalizedEmail === DEMO_CUSTOMER_USER.email) {
+          return {
+            success: true,
+            isDemo: true,
+            message:
+              "This is the built-in Demo Customer account. Its default password is Password123! (or FreshMart2026!).",
+          };
+        }
+
+        if (!isSupabaseConfigured) {
+          return {
+            success: false,
+            error: "Supabase authentication is not configured in .env.",
+          };
+        }
+
+        try {
+          const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+          if (error) {
+            return { success: false, error: error.message };
+          }
+          return {
+            success: true,
+            message: `We sent a password reset link & verification code to ${normalizedEmail}.`,
+          };
+        } catch (err: any) {
+          return {
+            success: false,
+            error: err?.message || "Could not send password reset email.",
+          };
+        }
+      },
+
+      verifyAndResetPassword: async ({ email, otp, newPassword }) => {
+        const normalizedEmail = email.trim().toLowerCase();
+        const code = otp.trim();
+        if (!code || code.length < 6) {
+          return { success: false, error: "Please enter the 6-digit verification code from your email." };
+        }
+        if (newPassword.length < 6) {
+          return { success: false, error: "New password must be at least 6 characters long." };
+        }
+
+        if (!isSupabaseConfigured) {
+          return { success: false, error: "Supabase authentication is not configured." };
+        }
+
+        try {
+          const { error: verifyErr } = await supabase.auth.verifyOtp({
+            email: normalizedEmail,
+            token: code,
+            type: "recovery",
+          });
+          if (verifyErr) {
+            return { success: false, error: verifyErr.message };
+          }
+
+          const { error: updateErr } = await supabase.auth.updateUser({
+            password: newPassword,
+          });
+          if (updateErr) {
+            return { success: false, error: updateErr.message };
+          }
+
+          // Sign out recovery session so user signs in cleanly with their new password
+          await supabase.auth.signOut().catch(() => {});
+          return { success: true };
+        } catch (err: any) {
+          return {
+            success: false,
+            error: err?.message || "Failed to update password. Please try again.",
+          };
+        }
       },
 
       logout: async () => {

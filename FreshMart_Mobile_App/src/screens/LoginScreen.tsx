@@ -31,7 +31,7 @@ import { useAuthStore, DEMO_CUSTOMER_USER } from "../store/authStore";
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 
 export function LoginScreen({ navigation, route }: Props) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(route.params?.prefillEmail || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +133,13 @@ export function LoginScreen({ navigation, route }: Props) {
             <View style={styles.field}>
               <View style={styles.labelRow}>
                 <Text style={styles.label}>Password</Text>
-                <Text style={styles.hint}>Demo: Password123!</Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    navigation.navigate("ForgotPassword", { email: email.trim() || undefined })
+                  }
+                >
+                  <Text style={styles.forgotLink}>Forgot Password?</Text>
+                </TouchableOpacity>
               </View>
               <View style={styles.inputWrap}>
                 <Lock size={16} color={COLORS.slate[400]} />
@@ -304,6 +310,11 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.medium,
     fontSize: 11,
     color: COLORS.slate[400],
+  },
+  forgotLink: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    color: COLORS.fresh[600],
   },
   inputWrap: {
     flexDirection: "row",
