@@ -7,6 +7,7 @@ import { useAuthStore } from "@/lib/store/authStore";
 import { formatPrice } from "@/lib/utils";
 import { getCourierLiveRouteData, updateDeliveryStatus } from "@/lib/actions/courier";
 import type { CourierDeliveryDTO } from "@/lib/data/courier";
+import { OpenSourceLiveMap } from "@/components/shared/OpenSourceLiveMap";
 import {
   Navigation,
   MapPin,
@@ -61,6 +62,34 @@ function LiveRouteContent() {
   }, [loadRoute]);
 
   const activeDelivery = deliveries.find((d) => d.id === selectedId) || deliveries[0] || null;
+  const [livePos, setLivePos] = useState<{ lat: number; lng: number; heading: number; speedKmh: number } | null>(null);
+
+  useEffect(() => {
+    if (!activeDelivery?.id) return;
+    setLivePos({
+      lat: activeDelivery.riderLat ?? activeDelivery.pickupLat,
+      lng: activeDelivery.riderLng ?? activeDelivery.pickupLng,
+      heading: activeDelivery.riderHeading ?? 0,
+      speedKmh: activeDelivery.riderSpeedKmh ?? 0,
+    });
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/mobile/courier?view=track&deliveryId=${activeDelivery.id}`);
+        const data = await res.json();
+        if (data?.success && data.tracking?.riderLat && data.tracking?.riderLng) {
+          setLivePos({
+            lat: data.tracking.riderLat,
+            lng: data.tracking.riderLng,
+            heading: data.tracking.riderHeading ?? 0,
+            speedKmh: data.tracking.riderSpeedKmh ?? 0,
+          });
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [activeDelivery?.id, activeDelivery?.riderLat, activeDelivery?.riderLng, activeDelivery?.pickupLat, activeDelivery?.pickupLng, activeDelivery?.riderHeading, activeDelivery?.riderSpeedKmh]);
 
   const handleSelectChange = (id: string) => {
     setSelectedId(id);
@@ -198,6 +227,20 @@ function LiveRouteContent() {
           <span>{feedback.text}</span>
         </div>
       )}
+
+      {/* Real-Time Open-Source Leaflet + OSRM Route Map */}
+      <OpenSourceLiveMap
+        pickupLat={activeDelivery.pickupLat}
+        pickupLng={activeDelivery.pickupLng}
+        dropoffLat={activeDelivery.dropoffLat}
+        dropoffLng={activeDelivery.dropoffLng}
+        riderLat={livePos?.lat ?? activeDelivery.riderLat ?? activeDelivery.pickupLat}
+        riderLng={livePos?.lng ?? activeDelivery.riderLng ?? activeDelivery.pickupLng}
+        riderHeading={livePos?.heading ?? activeDelivery.riderHeading}
+        storeName={activeDelivery.storeName}
+        customerName={activeDelivery.customerName}
+        height={360}
+      />
 
       {/* Route Map Card */}
       <div className="relative min-h-[20rem] w-full rounded-3xl bg-slate-900 overflow-hidden shadow-xl border border-slate-800 flex flex-col justify-between p-6 text-white">
