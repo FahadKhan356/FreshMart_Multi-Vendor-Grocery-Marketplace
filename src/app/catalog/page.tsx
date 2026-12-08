@@ -38,6 +38,7 @@ function CatalogContent() {
   const [maxPrice, setMaxPrice] = useState<number>(50);
   const [sortBy, setSortBy] = useState<"featured" | "price-low" | "price-high" | "rating">("featured");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
 
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [categories, setCategories] = useState<Category[]>(CATEGORIES);
@@ -114,19 +115,43 @@ function CatalogContent() {
       return 0;
     });
 
+  const activeFilterCount =
+    (selectedCategory !== "all" ? 1 : 0) +
+    (selectedStore !== "all" ? 1 : 0) +
+    (organicOnly ? 1 : 0) +
+    (dealsOnly ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0) +
+    (maxPrice < 50 ? 1 : 0);
+
   return (
-    <main className="min-h-screen bg-slate-50 py-8">
+    <main className="min-h-screen bg-slate-50 py-6 sm:py-8">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6">
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-6">
-          <Link href="/" className="hover:text-fresh-600">Home</Link>
-          <ChevronRight className="w-3 h-3 text-slate-400" />
-          <span className="text-slate-900 font-bold">Marketplace Catalog</span>
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 mb-5">
+          <div className="flex items-center gap-2">
+            <Link href="/" className="hover:text-fresh-600">Home</Link>
+            <ChevronRight className="w-3 h-3 text-slate-400" />
+            <span className="text-slate-900 font-bold">Marketplace Catalog</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-800 font-bold text-xs shadow-sm"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-fresh-600" />
+            <span>{mobileFiltersOpen ? "Hide Filters" : "Filter Items"}</span>
+            {activeFilterCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-fresh-600 text-white text-[10px] leading-none">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
           {/* Left Filter Sidebar */}
-          <aside className="w-full lg:w-64 shrink-0 space-y-6">
+          <aside className={`${mobileFiltersOpen ? "block" : "hidden"} lg:block w-full lg:w-64 shrink-0 space-y-6`}>
             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-6">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
@@ -146,6 +171,9 @@ function CatalogContent() {
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                 <input
+                  id="catalog-keyword-filter"
+                  name="keyword"
+                  aria-label="Filter items by keyword"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -197,19 +225,22 @@ function CatalogContent() {
                     <span>All Departments</span>
                     <span className="text-[11px] text-slate-400">{products.length}</span>
                   </button>
-                  {categories.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      onClick={() => setSelectedCategory(c.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between ${
-                        selectedCategory === c.id ? "bg-fresh-50 text-fresh-700 font-bold" : "text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="truncate">{c.name}</span>
-                      <span className="text-[11px] text-slate-400">{c.itemCount}</span>
-                    </button>
-                  ))}
+                  {categories.map((c) => {
+                    const liveCount = products.filter((p) => p.category === c.id).length;
+                    return (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onClick={() => setSelectedCategory(c.id)}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 ${
+                          selectedCategory === c.id ? "bg-fresh-50 text-fresh-700 font-bold" : "text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span className="truncate">{c.name}</span>
+                        <span className="text-[11px] text-slate-400 shrink-0">{liveCount}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -231,12 +262,14 @@ function CatalogContent() {
                       type="button"
                       key={s.id}
                       onClick={() => setSelectedStore(s.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between ${
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 ${
                         selectedStore === s.id ? "bg-fresh-50 text-fresh-700 font-bold" : "text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       <span className="truncate">{s.name}</span>
-                      <span className="text-[10px] text-amber-500 font-bold">★ {s.rating}</span>
+                      <span className="text-[10px] text-amber-500 font-bold shrink-0 whitespace-nowrap">
+                        ★ {Number(s.rating).toFixed(1)}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -249,6 +282,9 @@ function CatalogContent() {
                   <span className="text-fresh-700">${maxPrice.toFixed(2)}</span>
                 </div>
                 <input
+                  id="catalog-max-price"
+                  name="maxPrice"
+                  aria-label="Maximum price filter"
                   type="range"
                   min="3"
                   max="50"
@@ -280,8 +316,10 @@ function CatalogContent() {
 
               <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500 font-semibold">Sort by:</span>
+                  <label htmlFor="catalog-sort-by" className="text-xs text-slate-500 font-semibold">Sort by:</label>
                   <select
+                    id="catalog-sort-by"
+                    name="sortBy"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as any)}
                     className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-fresh-600"

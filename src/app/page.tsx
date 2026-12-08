@@ -90,7 +90,7 @@ export default function HomePage() {
 
                 <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">
                   Fresh Organic Groceries Delivered to Your Doorstep{" "}
-                  <span className="text-fresh-400 underline decoration-harvest-400 decoration-4 underline-offset-8">
+                  <span className="text-fresh-400 underline decoration-harvest-400 decoration-4 underline-offset-8 whitespace-nowrap">
                     in 30 Mins
                   </span>
                 </h1>
@@ -232,7 +232,7 @@ export default function HomePage() {
                   <div className={`w-12 h-12 rounded-2xl ${cat.bgColor} ${cat.textColor} flex items-center justify-center mb-2.5 group-hover:scale-110 transition-transform`}>
                     <Leaf className="w-5 h-5" />
                   </div>
-                  <span className="font-bold text-xs text-slate-900 group-hover:text-fresh-600 transition-colors line-clamp-1">
+                  <span className="font-bold text-xs text-slate-900 group-hover:text-fresh-600 transition-colors line-clamp-2 leading-tight min-h-[2rem] flex items-center">
                     {cat.name}
                   </span>
                   <span className="text-[10px] text-slate-400 mt-0.5">{cat.itemCount} items</span>
@@ -342,9 +342,9 @@ export default function HomePage() {
                         <h3 className="font-bold text-slate-900 text-sm group-hover:text-fresh-600 transition-colors">
                           {store.name}
                         </h3>
-                        <div className="flex items-center gap-0.5 text-amber-500 font-bold text-xs">
+                        <div className="flex items-center gap-0.5 text-amber-500 font-bold text-xs shrink-0 whitespace-nowrap">
                           <Star className="w-3 h-3 fill-amber-400" />
-                          <span>{store.rating}</span>
+                          <span>{Number(store.rating).toFixed(1)}</span>
                         </div>
                       </div>
 

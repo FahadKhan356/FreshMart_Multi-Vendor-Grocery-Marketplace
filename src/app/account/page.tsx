@@ -441,14 +441,28 @@ function AccountContent() {
                                 </span>
                               </div>
                               <p className="text-xs text-slate-500 mt-0.5">
-                                {itemCount} items from {storeNames.length > 0 ? storeNames.join(", ") : "FreshMart Partner"}
+                                {itemCount} {itemCount === 1 ? "item" : "items"} from {storeNames.length > 0 ? storeNames.join(", ") : "FreshMart Partner"}
                               </p>
-                              <div className="flex items-center gap-2 mt-2">
-                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">
-                                  {order.order_status}
+                              <div className="flex flex-wrap items-center gap-2 mt-2">
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  order.order_status === "delivered" || order.order_status === "completed"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : order.order_status === "cancelled"
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-slate-100 text-slate-700"
+                                }`}>
+                                  {(order.order_status || "pending").replace(/_/g, " ")}
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">
-                                  {order.payment_status}
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  order.payment_status === "paid"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : order.payment_status === "failed" || order.payment_status === "refunded"
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-amber-50 text-amber-700"
+                                }`}>
+                                  {order.payment_status === "paid"
+                                    ? "Paid"
+                                    : `Payment: ${(order.payment_status || "pending").replace(/_/g, " ")}`}
                                 </span>
                               </div>
                             </div>

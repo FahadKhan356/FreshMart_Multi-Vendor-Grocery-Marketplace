@@ -246,10 +246,12 @@ function RefundsContent() {
               <div className="space-y-5">
                 {/* Step 1: Select Order */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
+                  <label htmlFor="refund-order-select" className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
                     1. Select Recent Order
                   </label>
                   <select
+                    id="refund-order-select"
+                    name="orderId"
                     value={selectedOrderId}
                     onChange={(e) => {
                       setSelectedOrderId(e.target.value);
@@ -267,9 +269,9 @@ function RefundsContent() {
 
                 {/* Step 2: Select Items */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-2 uppercase tracking-wider">
+                  <p className="text-xs font-bold text-slate-700 block mb-2 uppercase tracking-wider">
                     2. Which Item(s) Need Quality Attention?
-                  </label>
+                  </p>
                   {orderItems.length === 0 ? (
                     <p className="text-xs text-slate-500">No items found in this order.</p>
                   ) : (
@@ -277,18 +279,20 @@ function RefundsContent() {
                       {orderItems.map((item) => {
                         const isChecked = selectedItemIds.includes(item.id);
                         return (
-                          <div
+                          <label
                             key={item.id}
-                            onClick={() => toggleItem(item.id)}
+                            htmlFor={`refund-item-${item.id}`}
                             className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
                               isChecked ? "border-fresh-600 bg-fresh-50/50" : "border-slate-200 hover:border-slate-300"
                             }`}
                           >
                             <div className="flex items-center gap-3">
                               <input
+                                id={`refund-item-${item.id}`}
+                                name={`refund-item-${item.id}`}
                                 type="checkbox"
                                 checked={isChecked}
-                                onChange={() => {}}
+                                onChange={() => toggleItem(item.id)}
                                 className="rounded text-fresh-600 focus:ring-fresh-500"
                               />
                               <div>
@@ -303,7 +307,7 @@ function RefundsContent() {
                             <span className={`text-xs font-bold ${isChecked ? "text-fresh-700" : "text-slate-500"}`}>
                               {formatPrice(item.totalPrice)} refund
                             </span>
-                          </div>
+                          </label>
                         );
                       })}
                     </div>
@@ -312,9 +316,9 @@ function RefundsContent() {
 
                 {/* Step 3: Reason */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
+                  <p className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
                     3. Select Quality Reason
-                  </label>
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
                     {REASONS.map((r) => (
                       <button
@@ -335,10 +339,12 @@ function RefundsContent() {
 
                 {/* Additional notes */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
+                  <label htmlFor="refund-notes" className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
                     4. Description &amp; Notes
                   </label>
                   <textarea
+                    id="refund-notes"
+                    name="additionalNotes"
                     rows={3}
                     value={additionalNotes}
                     onChange={(e) => setAdditionalNotes(e.target.value)}
@@ -349,10 +355,12 @@ function RefundsContent() {
 
                 {/* Step 5: Photo Upload */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
+                  <label htmlFor="refund-photo-upload" className="text-xs font-bold text-slate-700 block mb-1.5 uppercase tracking-wider">
                     5. Upload Photo Evidence (Optional)
                   </label>
                   <input
+                    id="refund-photo-upload"
+                    name="evidencePhoto"
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"

@@ -113,11 +113,11 @@ export function ProductCard({ product, initialWishlisted = false, onWishlistChan
         </div>
 
         {/* Store Name & Rating */}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-          <span className="font-medium text-slate-600 truncate max-w-[120px]">{product.storeName}</span>
-          <div className="flex items-center gap-0.5 text-amber-500 font-bold">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mb-1">
+          <span className="font-medium text-slate-600 truncate">{product.storeName}</span>
+          <div className="flex items-center gap-0.5 text-amber-500 font-bold shrink-0 whitespace-nowrap">
             <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-            <span>{product.rating}</span>
+            <span>{Number(product.rating).toFixed(1)}</span>
           </div>
         </div>
 

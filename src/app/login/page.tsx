@@ -114,9 +114,9 @@ function LoginForm() {
         <div className="bg-white py-8 px-6 sm:px-10 rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-900/5 space-y-6">
           {/* Role Tabs */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+            <p className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Select Portal / Role
-            </label>
+            </p>
             <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-100 rounded-2xl">
               {[
                 { id: "customer", label: "Customer", icon: User },
@@ -170,13 +170,16 @@ function LoginForm() {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="login-email" className="block text-xs font-bold text-slate-700 mb-1">
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -188,7 +191,7 @@ function LoginForm() {
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-700">
+                <label htmlFor="login-password" className="block text-xs font-bold text-slate-700">
                   Password
                 </label>
                 <span className="text-[11px] text-slate-400 font-medium">
@@ -198,7 +201,10 @@ function LoginForm() {
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
+                  id="login-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -207,6 +213,7 @@ function LoginForm() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
                 >

@@ -289,7 +289,7 @@ export const PRODUCTS: Product[] = [
     category: "meat-seafood",
     rating: 5.0,
     reviewsCount: 94,
-    image: "https://images.unsplash.com/photo-1603048588665-791ca8aea617?auto=format&fit=crop&q=80&w=600",
+    image: "https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&q=80&w=600",
     stock: 12,
     organic: false,
     origin: "Black Angus, Iowa",

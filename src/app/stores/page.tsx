@@ -59,6 +59,9 @@ export default function StoresPage() {
             <div className="relative w-full md:w-72">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
+                id="stores-search"
+                name="storeSearch"
+                aria-label="Search stores or neighborhoods"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -68,7 +71,7 @@ export default function StoresPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className={`grid grid-cols-1 md:grid-cols-2 ${filtered.length === 4 ? "lg:grid-cols-2" : "lg:grid-cols-3"} gap-6`}>
             {filtered.map((store) => (
               <Link
                 key={store.id}
@@ -93,13 +96,13 @@ export default function StoresPage() {
                       <img src={store.logo} alt={store.name} className="w-full h-full object-cover" />
                     </div>
 
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-2 mb-1">
                       <h3 className="font-bold text-slate-900 text-base group-hover:text-fresh-600 transition-colors">
                         {store.name}
                       </h3>
-                      <div className="flex items-center gap-1 text-amber-500 font-bold text-xs">
+                      <div className="flex items-center gap-1 text-amber-500 font-bold text-xs shrink-0 whitespace-nowrap">
                         <Star className="w-3.5 h-3.5 fill-amber-400" />
-                        <span>{store.rating}</span>
+                        <span>{Number(store.rating).toFixed(1)}</span>
                         <span className="text-slate-400 font-normal">({store.reviewsCount})</span>
                       </div>
                     </div>
