@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -12,10 +12,11 @@ import {
   Image,
   Platform,
   RefreshControl,
+  Modal,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useRoute, useNavigation } from "@react-navigation/native";
-import { WebView } from "react-native-webview";
+import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import {
@@ -33,54 +34,37 @@ import {
   PackageCheck,
   Truck,
   X,
+  Radio,
 } from "lucide-react-native";
 import { COLORS, FONTS, RADII, SHADOWS, formatMoney } from "../theme/theme";
 import { useRiderAuthStore } from "../store/riderAuthStore";
 import {
   advanceDeliveryStage,
   fetchRiderRoute,
+  pushRiderLocation,
   recordBagTemperature,
   toggleChecklistItem,
 } from "../lib/riderApi";
+import { RiderLiveMap, type RouteInfo } from "../components/RiderLiveMap";
 import type { RiderDelivery } from "../types";
 
 const QUICK_NOTES = ["Handed to customer", "Left at front door", "Left with doorman"];
 
-function buildRouteMapHtml(storeName: string, customerName: string): string {
-  const safeStore = storeName.replace(/['"<>&]/g, "");
-  const safeCust = customerName.replace(/['"<>&]/g, "");
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>
-    html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: #0f172a; }
-    .leaflet-control-attribution { display: none; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <script>
-    var map = L.map('map', { zoomControl: false }).setView([40.6782, -73.9442], 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19
-    }).addTo(map);
-    var pickup = [40.6845, -73.9565];
-    var dropoff = [40.6718, -73.9362];
-    var pMarker = L.circleMarker(pickup, { radius: 8, fillColor: '#F59E0B', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup('${safeStore}');
-    var dMarker = L.circleMarker(dropoff, { radius: 9, fillColor: '#16A34A', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(map).bindPopup('${safeCust}');
-    var line = L.polyline([pickup, [40.679, -73.947], dropoff], { color: '#16A34A', weight: 4, dashArray: '8, 8' }).addTo(map);
-    map.fitBounds(line.getBounds(), { padding: [36, 36] });
-  </script>
-</body>
-</html>`;
+function computeBearing(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const toDeg = (r: number) => (r * 180) / Math.PI;
+  const dLon = toRad(lng2 - lng1);
+  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
 }
 
 export function LiveRouteScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const rider = useRiderAuthStore((s) => s.rider);
   const requestedId: string | undefined = route.params?.deliveryId;
 
@@ -89,6 +73,23 @@ export function LiveRouteScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Live GPS + Simulation state
+  const [riderCoords, setRiderCoords] = useState<{
+    lat: number;
+    lng: number;
+    heading: number;
+    speedKmh: number;
+  }>({ lat: 40.6812, lng: -73.951, heading: 0, speedKmh: 0 });
+  const [isGpsLive, setIsGpsLive] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [fullscreenMap, setFullscreenMap] = useState(false);
+
+  const routePathRef = useRef<Array<[number, number]>>([]);
+  const simIndexRef = useRef<number>(0);
+  const lastPushRef = useRef<number>(0);
+
+  // Delivery controls state
   const [tempVal, setTempVal] = useState<number>(3.4);
   const [savingTemp, setSavingTemp] = useState(false);
   const [proofNote, setProofNote] = useState("");
@@ -111,6 +112,14 @@ export function LiveRouteScreen() {
             setSelectedId(match.id);
             setTempVal(Number(match.bagTempCelsius ?? 3.4));
             setProofNote(match.proofNote || "");
+            if (match.riderLat && match.riderLng) {
+              setRiderCoords((prev) => ({
+                lat: match.riderLat || prev.lat,
+                lng: match.riderLng || prev.lng,
+                heading: match.riderHeading ?? prev.heading,
+                speedKmh: match.riderSpeedKmh ?? prev.speedKmh,
+              }));
+            }
           } else {
             setSelectedId("");
           }
@@ -134,10 +143,119 @@ export function LiveRouteScreen() {
     [deliveries, selectedId]
   );
 
-  const mapHtml = useMemo(
-    () => (active ? buildRouteMapHtml(active.storeName, active.customerName) : ""),
-    [active?.storeName, active?.customerName]
+  // Broadcast helper (throttled to every 3.5s)
+  const syncLocationToBackend = useCallback(
+    async (lat: number, lng: number, heading: number, speedKmh: number, force = false) => {
+      if (!rider?.id || !active?.id) return;
+      const now = Date.now();
+      if (!force && now - lastPushRef.current < 3500) return;
+      lastPushRef.current = now;
+
+      const res = await pushRiderLocation(rider.id, {
+        deliveryId: active.id,
+        lat,
+        lng,
+        heading,
+        speedKmh,
+      });
+      if (res.success) {
+        setLastSyncedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      }
+    },
+    [rider?.id, active?.id]
   );
+
+  // Real-time expo-location GPS watcher (when not in Demo Sim mode)
+  useEffect(() => {
+    if (!active?.id || isSimulating) return;
+    let sub: Location.LocationSubscription | null = null;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted" || cancelled) {
+          setIsGpsLive(false);
+          return;
+        }
+        setIsGpsLive(true);
+        sub = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 4000,
+            distanceInterval: 8,
+          },
+          (loc) => {
+            if (cancelled) return;
+            const lat = loc.coords.latitude;
+            const lng = loc.coords.longitude;
+            const heading = loc.coords.heading && loc.coords.heading >= 0 ? loc.coords.heading : 0;
+            const speedKmh =
+              loc.coords.speed && loc.coords.speed >= 0
+                ? Math.round(loc.coords.speed * 3.6 * 10) / 10
+                : 0;
+
+            setRiderCoords({ lat, lng, heading, speedKmh });
+            syncLocationToBackend(lat, lng, heading, speedKmh);
+          }
+        );
+      } catch {
+        setIsGpsLive(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      sub?.remove();
+    };
+  }, [active?.id, isSimulating, syncLocationToBackend]);
+
+  // Demo Ride Simulation along real OSRM road coordinates (streams live to Supabase!)
+  useEffect(() => {
+    if (!isSimulating || !active) return;
+
+    const timer = setInterval(() => {
+      const pts = routePathRef.current;
+      if (pts.length < 2) {
+        // Fallback linear interpolation toward target
+        const targetLat = active.status === "assigned" ? active.pickupLat ?? 40.6845 : active.dropoffLat ?? 40.6718;
+        const targetLng = active.status === "assigned" ? active.pickupLng ?? -73.9565 : active.dropoffLng ?? -73.9362;
+        setRiderCoords((prev) => {
+          const nextLat = prev.lat + (targetLat - prev.lat) * 0.14;
+          const nextLng = prev.lng + (targetLng - prev.lng) * 0.14;
+          const heading = computeBearing(prev.lat, prev.lng, nextLat, nextLng);
+          syncLocationToBackend(nextLat, nextLng, heading, 24.5, true);
+          return { lat: nextLat, lng: nextLng, heading, speedKmh: 24.5 };
+        });
+        return;
+      }
+
+      const stepJump = Math.max(1, Math.floor(pts.length / 22));
+      const nextIdx = Math.min(simIndexRef.current + stepJump, pts.length - 1);
+      const prevPt = pts[simIndexRef.current] || pts[0];
+      const nextPt = pts[nextIdx];
+      simIndexRef.current = nextIdx;
+
+      const heading = computeBearing(prevPt[0], prevPt[1], nextPt[0], nextPt[1]);
+      const speedKmh = nextIdx >= pts.length - 1 ? 0 : 26.4;
+      setRiderCoords({ lat: nextPt[0], lng: nextPt[1], heading, speedKmh });
+      syncLocationToBackend(nextPt[0], nextPt[1], heading, speedKmh, true);
+
+      if (nextIdx >= pts.length - 1) {
+        setIsSimulating(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+    }, 2200);
+
+    return () => clearInterval(timer);
+  }, [isSimulating, active, syncLocationToBackend]);
+
+  const handleRouteCalculated = useCallback((info: RouteInfo) => {
+    if (info.coordinates && info.coordinates.length > 1) {
+      routePathRef.current = info.coordinates;
+      simIndexRef.current = 0;
+    }
+  }, []);
 
   const handleOpenExternalMaps = () => {
     if (!active) return;
@@ -178,7 +296,6 @@ export function LiveRouteScreen() {
   const handleToggleItem = async (itemId: string) => {
     if (!rider?.id || !active) return;
     Haptics.selectionAsync().catch(() => {});
-    // Optimistic update
     setDeliveries((prev) =>
       prev.map((d) =>
         d.id !== active.id
@@ -229,6 +346,8 @@ export function LiveRouteScreen() {
     if (res.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (nextStatus === "delivered") {
+        setIsSimulating(false);
+        setFullscreenMap(false);
         const earned = active.courierFee + active.tipAmount;
         setPodPhotoUri(null);
         Alert.alert(
@@ -248,7 +367,7 @@ export function LiveRouteScreen() {
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.center}>
           <ActivityIndicator color={COLORS.primary} size="large" />
-          <Text style={styles.loadingText}>Loading active route...</Text>
+          <Text style={styles.loadingText}>Loading live GPS route...</Text>
         </View>
       </SafeAreaView>
     );
@@ -263,12 +382,9 @@ export function LiveRouteScreen() {
           </View>
           <Text style={styles.emptyTitle}>No Active Route</Text>
           <Text style={styles.emptySub}>
-            Accept a nearby pickup from the Jobs tab to launch turn-by-turn navigation.
+            Accept a nearby pickup from the Jobs tab to launch real-time open-source GPS navigation.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate("Jobs")}
-            style={styles.goJobsBtn}
-          >
+          <TouchableOpacity onPress={() => navigation.navigate("Jobs")} style={styles.goJobsBtn}>
             <Text style={styles.goJobsBtnText}>View Available Jobs</Text>
           </TouchableOpacity>
         </View>
@@ -278,21 +394,32 @@ export function LiveRouteScreen() {
 
   const isTempSafe = tempVal <= 4.5;
   const checkedCount = active.items.filter((i) => i.checked).length;
+  const pickupLat = active.pickupLat ?? 40.6845;
+  const pickupLng = active.pickupLng ?? -73.9565;
+  const dropoffLat = active.dropoffLat ?? 40.6718;
+  const dropoffLng = active.dropoffLng ?? -73.9362;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       {/* Top Bar */}
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.headerTitle}>Live Route</Text>
-          <Text style={styles.headerSub}>
-            #{active.orderNumber} • Payout {formatMoney(active.courierFee + active.tipAmount)}
-          </Text>
+          <Text style={styles.headerTitle}>Live GPS Route</Text>
+          <View style={styles.liveSubRow}>
+            <Radio size={12} color={isGpsLive || isSimulating ? COLORS.primary : COLORS.textMuted} />
+            <Text style={styles.headerSub}>
+              #{active.orderNumber}
+              {lastSyncedAt ? ` • Synced ${lastSyncedAt}` : ` • ${formatMoney(active.courierFee + active.tipAmount)}`}
+            </Text>
+          </View>
         </View>
-        <TouchableOpacity onPress={handleOpenExternalMaps} style={styles.navBtn}>
-          <Navigation size={15} color={COLORS.white} />
-          <Text style={styles.navBtnText}>Open Maps</Text>
-        </TouchableOpacity>
+
+        {active.customerPhone ? (
+          <TouchableOpacity onPress={handleCall} style={styles.callTopBtn}>
+            <Phone size={15} color={COLORS.white} />
+            <Text style={styles.callTopText}>Call</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Multi-order switcher */}
@@ -308,6 +435,7 @@ export function LiveRouteScreen() {
               <TouchableOpacity
                 key={d.id}
                 onPress={() => {
+                  setIsSimulating(false);
                   setSelectedId(d.id);
                   setTempVal(Number(d.bagTempCelsius ?? 3.4));
                   setProofNote(d.proofNote || "");
@@ -337,28 +465,30 @@ export function LiveRouteScreen() {
           />
         }
       >
-        {/* Interactive OpenStreetMap Route Preview */}
-        <View style={[styles.mapCard, SHADOWS.card]}>
-          <WebView
-            originWhitelist={["*"]}
-            source={{ html: mapHtml }}
-            style={styles.mapView}
-            scrollEnabled={false}
-          />
-          <View style={styles.mapOverlay}>
-            <View style={styles.stageBadge}>
-              <Text style={styles.stageBadgeText}>
-                {active.status.replace(/_/g, " ").toUpperCase()}
-              </Text>
-            </View>
-            {active.customerPhone ? (
-              <TouchableOpacity onPress={handleCall} style={styles.callChip}>
-                <Phone size={13} color={COLORS.white} />
-                <Text style={styles.callChipText}>Call {active.customerName.split(" ")[0]}</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
+        {/* Full-Featured Open-Source Leaflet + OSRM Map */}
+        <RiderLiveMap
+          pickupLat={pickupLat}
+          pickupLng={pickupLng}
+          dropoffLat={dropoffLat}
+          dropoffLng={dropoffLng}
+          riderLat={riderCoords.lat}
+          riderLng={riderCoords.lng}
+          riderHeading={riderCoords.heading}
+          riderSpeedKmh={riderCoords.speedKmh}
+          storeName={active.storeName}
+          customerName={active.customerName}
+          deliveryStatus={active.status}
+          isGpsLive={isGpsLive}
+          isSimulating={isSimulating}
+          onToggleSimulate={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setIsSimulating((v) => !v);
+          }}
+          onOpenExternalMaps={handleOpenExternalMaps}
+          onRouteCalculated={handleRouteCalculated}
+          onToggleFullscreen={() => setFullscreenMap(true)}
+          height={320}
+        />
 
         {/* Stops Card */}
         <View style={[styles.card, SHADOWS.card]}>
@@ -415,17 +545,11 @@ export function LiveRouteScreen() {
           </View>
 
           <View style={styles.tempStepperRow}>
-            <TouchableOpacity
-              onPress={() => handleStepTemp(-0.2)}
-              style={styles.stepperBtn}
-            >
+            <TouchableOpacity onPress={() => handleStepTemp(-0.2)} style={styles.stepperBtn}>
               <Minus size={18} color={COLORS.text} />
             </TouchableOpacity>
             <Text style={styles.tempBig}>{tempVal.toFixed(1)}°C</Text>
-            <TouchableOpacity
-              onPress={() => handleStepTemp(0.2)}
-              style={styles.stepperBtn}
-            >
+            <TouchableOpacity onPress={() => handleStepTemp(0.2)} style={styles.stepperBtn}>
               <Plus size={18} color={COLORS.text} />
             </TouchableOpacity>
             <TouchableOpacity
@@ -514,10 +638,7 @@ export function LiveRouteScreen() {
           {podPhotoUri ? (
             <View style={styles.podPreviewWrap}>
               <Image source={{ uri: podPhotoUri }} style={styles.podPreview} />
-              <TouchableOpacity
-                onPress={() => setPodPhotoUri(null)}
-                style={styles.removePhotoBtn}
-              >
+              <TouchableOpacity onPress={() => setPodPhotoUri(null)} style={styles.removePhotoBtn}>
                 <X size={14} color={COLORS.white} />
               </TouchableOpacity>
             </View>
@@ -586,6 +707,105 @@ export function LiveRouteScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Fullscreen Navigation Map Modal */}
+      <Modal
+        visible={fullscreenMap}
+        animationType="slide"
+        onRequestClose={() => setFullscreenMap(false)}
+      >
+        <View style={[styles.fsContainer, { paddingTop: Math.max(insets.top, 48) }]}>
+          <RiderLiveMap
+            pickupLat={pickupLat}
+            pickupLng={pickupLng}
+            dropoffLat={dropoffLat}
+            dropoffLng={dropoffLng}
+            riderLat={riderCoords.lat}
+            riderLng={riderCoords.lng}
+            riderHeading={riderCoords.heading}
+            riderSpeedKmh={riderCoords.speedKmh}
+            storeName={active.storeName}
+            customerName={active.customerName}
+            deliveryStatus={active.status}
+            isGpsLive={isGpsLive}
+            isSimulating={isSimulating}
+            onToggleSimulate={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setIsSimulating((v) => !v);
+            }}
+            onOpenExternalMaps={handleOpenExternalMaps}
+            onRouteCalculated={handleRouteCalculated}
+            isFullscreen
+            onToggleFullscreen={() => setFullscreenMap(false)}
+          />
+
+          <View
+            style={[
+              styles.fsFooter,
+              { paddingBottom: Math.max(insets.bottom, 18) },
+            ]}
+          >
+            <View style={styles.fsInfoRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fsStopTitle} numberOfLines={1}>
+                  {active.status === "assigned" ? active.storeName : active.customerName}
+                </Text>
+                <Text style={styles.fsStopAddr} numberOfLines={1}>
+                  {active.status === "assigned" ? active.pickupAddress : active.dropoffAddress}
+                </Text>
+              </View>
+              {active.customerPhone ? (
+                <TouchableOpacity onPress={handleCall} style={styles.fsCallBtn}>
+                  <Phone size={16} color={COLORS.white} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <TouchableOpacity
+              onPress={() =>
+                handleAdvance(
+                  active.status === "assigned"
+                    ? "picked_up"
+                    : active.status === "picked_up"
+                    ? "in_transit"
+                    : "delivered"
+                )
+              }
+              disabled={submitting}
+              style={[
+                styles.bigBtn,
+                {
+                  backgroundColor:
+                    active.status === "assigned"
+                      ? COLORS.amber
+                      : active.status === "picked_up"
+                      ? COLORS.blue
+                      : COLORS.primary,
+                },
+              ]}
+            >
+              {submitting ? (
+                <ActivityIndicator
+                  color={active.status === "assigned" ? COLORS.text : COLORS.white}
+                />
+              ) : (
+                <Text
+                  style={[
+                    styles.bigBtnText,
+                    active.status === "assigned" && { color: COLORS.text },
+                  ]}
+                >
+                  {active.status === "assigned"
+                    ? "Confirm Store Pickup"
+                    : active.status === "picked_up"
+                    ? "Start Delivery (In Transit)"
+                    : "Complete Delivery"}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -641,7 +861,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 13,
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
@@ -651,13 +871,18 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: COLORS.text,
   },
+  liveSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
   headerSub: {
     fontFamily: FONTS.semibold,
     fontSize: 12,
     color: COLORS.primaryDark,
-    marginTop: 2,
   },
-  navBtn: {
+  callTopBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -666,7 +891,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: RADII.md,
   },
-  navBtnText: {
+  callTopText: {
     fontFamily: FONTS.extrabold,
     fontSize: 12,
     color: COLORS.white,
@@ -698,51 +923,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 36,
     gap: 14,
-  },
-  mapCard: {
-    height: 200,
-    borderRadius: RADII.xl,
-    overflow: "hidden",
-    backgroundColor: COLORS.text,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  mapView: {
-    flex: 1,
-  },
-  mapOverlay: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    right: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  stageBadge: {
-    backgroundColor: COLORS.amber,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-  },
-  stageBadgeText: {
-    fontFamily: FONTS.extrabold,
-    fontSize: 10,
-    color: COLORS.text,
-  },
-  callChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(15,23,42,0.88)",
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-  },
-  callChipText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
-    color: COLORS.white,
   },
   card: {
     backgroundColor: COLORS.surface,
@@ -958,5 +1138,41 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extrabold,
     fontSize: 15,
     color: COLORS.white,
+  },
+  fsContainer: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+  },
+  fsFooter: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 12,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  fsInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  fsStopTitle: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 16,
+    color: COLORS.text,
+  },
+  fsStopAddr: {
+    fontFamily: FONTS.medium,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  fsCallBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
