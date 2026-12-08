@@ -54,6 +54,15 @@ export interface CourierDeliveryDTO {
   checkedItems: string[];
   tempLog: TempLogEntry[];
   items: ManifestItemDTO[];
+  riderLat: number | null;
+  riderLng: number | null;
+  riderHeading: number;
+  riderSpeedKmh: number;
+  pickupLat: number;
+  pickupLng: number;
+  dropoffLat: number;
+  dropoffLng: number;
+  lastLocationAt: string | null;
 }
 
 export interface AvailableDeliveryDTO {
@@ -161,12 +170,21 @@ export async function fetchCourierDeliveries(
       created_at,
       checked_items,
       temp_log,
+      rider_lat,
+      rider_lng,
+      rider_heading,
+      rider_speed_kmh,
+      pickup_lat,
+      pickup_lng,
+      dropoff_lat,
+      dropoff_lng,
+      last_location_at,
       vendor_orders (
         id,
         order_id,
         store_id,
         status,
-        stores ( id, name, address ),
+        stores ( id, name, address, lat, lng ),
         orders (
           id,
           order_number,
@@ -235,6 +253,15 @@ export async function fetchCourierDeliveries(
         totalPrice: Number(it.total_price || 0),
         checked: checkedItems.includes(it.id),
       })),
+      riderLat: row.rider_lat !== null && row.rider_lat !== undefined ? Number(row.rider_lat) : null,
+      riderLng: row.rider_lng !== null && row.rider_lng !== undefined ? Number(row.rider_lng) : null,
+      riderHeading: Number(row.rider_heading ?? 0),
+      riderSpeedKmh: Number(row.rider_speed_kmh ?? 0),
+      pickupLat: Number(row.pickup_lat ?? store.lat ?? 40.6845),
+      pickupLng: Number(row.pickup_lng ?? store.lng ?? -73.9565),
+      dropoffLat: Number(row.dropoff_lat ?? shipping.lat ?? 40.6718),
+      dropoffLng: Number(row.dropoff_lng ?? shipping.lng ?? -73.9362),
+      lastLocationAt: row.last_location_at || null,
     };
   });
 }

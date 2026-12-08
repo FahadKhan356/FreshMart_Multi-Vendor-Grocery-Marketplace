@@ -222,7 +222,7 @@ export async function acceptAvailableDelivery(courierId: string, vendorOrderId: 
       store_id,
       courier_id,
       status,
-      stores ( name, address ),
+      stores ( name, address, lat, lng ),
       orders ( id, order_number, customer_id, delivery_fee, tip_amount, shipping_address )
     `)
     .eq("id", vendorOrderId)
@@ -253,6 +253,12 @@ export async function acceptAvailableDelivery(courierId: string, vendorOrderId: 
   const courierFee = Math.round(Math.max(5.5, Number(order.delivery_fee || 2.99) + 3.5) * 100) / 100;
   const tipAmount = Math.round(Number(order.tip_amount || 0) * 100) / 100;
 
+  const shipping: any = order.shipping_address || {};
+  const pickupLat = Number(store.lat ?? 40.6845);
+  const pickupLng = Number(store.lng ?? -73.9565);
+  const dropoffLat = Number(shipping.lat ?? 40.6718);
+  const dropoffLng = Number(shipping.lng ?? -73.9362);
+
   const { data: delivery, error: delErr } = await admin
     .from("deliveries")
     .insert({
@@ -261,6 +267,12 @@ export async function acceptAvailableDelivery(courierId: string, vendorOrderId: 
       status: "assigned",
       pickup_address: store.address || "Partner Store",
       dropoff_address: formatShippingAddress(order.shipping_address),
+      pickup_lat: pickupLat,
+      pickup_lng: pickupLng,
+      dropoff_lat: dropoffLat,
+      dropoff_lng: dropoffLng,
+      rider_lat: pickupLat,
+      rider_lng: pickupLng,
       bag_temp_celsius: 3.4,
       courier_fee: courierFee,
       tip_amount: tipAmount,
@@ -566,4 +578,152 @@ export async function markCourierNotificationsRead(courierId: string) {
 
   if (error) return { success: false, error: error.message };
   return { success: true };
+}
+
+export async function updateCourierLocation(
+  courierId: string,
+  input: {
+    deliveryId?: string;
+    lat: number;
+    lng: number;
+    heading?: number;
+    speedKmh?: number;
+  }
+) {
+  const admin = createAdminClient();
+  const auth = await verifyCourierProfile(admin, courierId);
+  if (!auth.ok) return { success: false, error: auth.error };
+
+  const lat = Number(input.lat);
+  const lng = Number(input.lng);
+  if (Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return { success: false, error: "Invalid GPS coordinates." };
+  }
+
+  const heading = Number.isFinite(Number(input.heading)) ? Number(input.heading) : 0;
+  const speedKmh = Number.isFinite(Number(input.speedKmh))
+    ? Math.max(0, Math.round(Number(input.speedKmh) * 10) / 10)
+    : 0;
+  const now = new Date().toISOString();
+
+  // Update rider profile last known GPS
+  await admin
+    .from("profiles")
+    .update({
+      last_lat: lat,
+      last_lng: lng,
+      last_seen_at: now,
+    })
+    .eq("id", courierId);
+
+  // Update specific delivery or all active deliveries for this rider
+  let delQuery = admin
+    .from("deliveries")
+    .update({
+      rider_lat: lat,
+      rider_lng: lng,
+      rider_heading: heading,
+      rider_speed_kmh: speedKmh,
+      last_location_at: now,
+    })
+    .eq("courier_id", courierId);
+
+  if (input.deliveryId) {
+    delQuery = delQuery.eq("id", input.deliveryId);
+  } else {
+    delQuery = delQuery.in("status", ["assigned", "picked_up", "in_transit"]);
+  }
+
+  const { error } = await delQuery;
+  if (error) return { success: false, error: error.message };
+
+  return {
+    success: true,
+    lat,
+    lng,
+    heading,
+    speedKmh,
+    lastLocationAt: now,
+  };
+}
+
+export async function getDeliveryLiveTracking(opts: {
+  deliveryId?: string;
+  orderId?: string;
+}) {
+  const admin = createAdminClient();
+
+  let query = admin
+    .from("deliveries")
+    .select(`
+      id,
+      status,
+      pickup_address,
+      dropoff_address,
+      pickup_lat,
+      pickup_lng,
+      dropoff_lat,
+      dropoff_lng,
+      rider_lat,
+      rider_lng,
+      rider_heading,
+      rider_speed_kmh,
+      bag_temp_celsius,
+      last_location_at,
+      courier_id,
+      vendor_orders (
+        order_id,
+        stores ( name, address, lat, lng ),
+        orders ( order_number )
+      )
+    `)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (opts.deliveryId) {
+    query = query.eq("id", opts.deliveryId);
+  } else if (opts.orderId) {
+    const { data: vos } = await admin
+      .from("vendor_orders")
+      .select("id")
+      .eq("order_id", opts.orderId);
+    const voIds = (vos || []).map((v: any) => v.id);
+    if (voIds.length === 0) {
+      return { success: false, error: "No delivery found for this order." };
+    }
+    query = query.in("vendor_order_id", voIds);
+  } else {
+    return { success: false, error: "Missing deliveryId or orderId." };
+  }
+
+  const { data, error } = await query.maybeSingle();
+  if (error || !data) {
+    return { success: false, error: error?.message || "Delivery not found." };
+  }
+
+  const vo: any = data.vendor_orders || {};
+  const store: any = vo.stores || {};
+  const order: any = vo.orders || {};
+
+  return {
+    success: true,
+    tracking: {
+      deliveryId: data.id,
+      orderNumber: order.order_number || "FM-ORDER",
+      storeName: store.name || "Partner Store",
+      status: data.status,
+      pickupAddress: data.pickup_address || store.address || "",
+      dropoffAddress: data.dropoff_address || "",
+      pickupLat: Number(data.pickup_lat ?? store.lat ?? 40.6845),
+      pickupLng: Number(data.pickup_lng ?? store.lng ?? -73.9565),
+      dropoffLat: Number(data.dropoff_lat ?? 40.6718),
+      dropoffLng: Number(data.dropoff_lng ?? -73.9362),
+      riderLat: data.rider_lat !== null ? Number(data.rider_lat) : null,
+      riderLng: data.rider_lng !== null ? Number(data.rider_lng) : null,
+      riderHeading: Number(data.rider_heading ?? 0),
+      riderSpeedKmh: Number(data.rider_speed_kmh ?? 0),
+      bagTempCelsius: Number(data.bag_temp_celsius ?? 3.4),
+      lastLocationAt: data.last_location_at || null,
+    },
+  };
 }

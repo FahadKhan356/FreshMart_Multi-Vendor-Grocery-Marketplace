@@ -163,3 +163,26 @@ export async function markAllNotificationsRead(courierId: string) {
     courierId,
   });
 }
+
+export async function pushRiderLocation(
+  courierId: string,
+  payload: {
+    deliveryId?: string;
+    lat: number;
+    lng: number;
+    heading?: number;
+    speedKmh?: number;
+  }
+) {
+  return apiPost<{
+    lat?: number;
+    lng?: number;
+    heading?: number;
+    speedKmh?: number;
+    lastLocationAt?: string;
+  }>({
+    action: "update_location",
+    courierId,
+    ...payload,
+  });
+}

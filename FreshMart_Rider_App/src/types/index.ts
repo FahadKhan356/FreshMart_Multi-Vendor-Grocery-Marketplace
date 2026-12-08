@@ -52,6 +52,15 @@ export interface RiderDelivery {
   checkedItems: string[];
   tempLog: TempLogEntry[];
   items: ManifestItem[];
+  riderLat?: number | null;
+  riderLng?: number | null;
+  riderHeading?: number;
+  riderSpeedKmh?: number;
+  pickupLat?: number;
+  pickupLng?: number;
+  dropoffLat?: number;
+  dropoffLng?: number;
+  lastLocationAt?: string | null;
 }
 
 export interface AvailablePickup {

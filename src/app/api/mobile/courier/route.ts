@@ -6,11 +6,13 @@ import {
   getCourierLayoutData,
   getCourierLiveRouteData,
   getCourierProfileData,
+  getDeliveryLiveTracking,
   logDeliveryTemperature,
   markCourierNotificationsRead,
   requestCourierCashout,
   toggleCourierOnlineStatus,
   toggleManifestItem,
+  updateCourierLocation,
   updateCourierProfile,
   updateDeliveryStatus,
 } from "@/lib/actions/courier";
@@ -30,6 +32,13 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const courierId = searchParams.get("courierId") || "";
     const view = searchParams.get("view") || "dashboard";
+
+    if (view === "track") {
+      const deliveryId = searchParams.get("deliveryId") || undefined;
+      const orderId = searchParams.get("orderId") || undefined;
+      const res = await getDeliveryLiveTracking({ deliveryId, orderId });
+      return NextResponse.json(res, { status: res.success ? 200 : 404, headers: CORS_HEADERS });
+    }
 
     if (!courierId) {
       return NextResponse.json(
@@ -158,6 +167,16 @@ export async function POST(req: NextRequest) {
       }
       case "mark_notifications_read": {
         const res = await markCourierNotificationsRead(courierId);
+        return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
+      }
+      case "update_location": {
+        const res = await updateCourierLocation(courierId, {
+          deliveryId: body.deliveryId ? String(body.deliveryId) : undefined,
+          lat: Number(body.lat),
+          lng: Number(body.lng),
+          heading: body.heading !== undefined ? Number(body.heading) : undefined,
+          speedKmh: body.speedKmh !== undefined ? Number(body.speedKmh) : undefined,
+        });
         return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
       }
       default:
