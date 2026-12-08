@@ -1,0 +1,165 @@
+import { Platform } from "react-native";
+import Constants from "expo-constants";
+import type {
+  AvailablePickup,
+  EarningsPayload,
+  RiderDelivery,
+  RiderNotification,
+  RiderProfile,
+} from "../types";
+
+export function resolveApiBaseUrl(): string {
+  const configured = (process.env.EXPO_PUBLIC_API_BASE_URL || "").trim().replace(/\/+$/, "");
+  const isLocalConfigured =
+    !configured || configured.includes("localhost") || configured.includes("127.0.0.1");
+
+  if (!isLocalConfigured) {
+    return configured;
+  }
+
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any).manifest?.debuggerHost ||
+    "";
+
+  if (typeof hostUri === "string" && hostUri.length > 0) {
+    const host = hostUri.split(":")[0];
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return `http://${host}:3000`;
+    }
+  }
+
+  if (Platform.OS === "android") {
+    return "http://10.0.2.2:3000";
+  }
+
+  return "http://localhost:3000";
+}
+
+async function apiGet<T>(params: Record<string, string>): Promise<T & { success: boolean; error?: string }> {
+  const base = resolveApiBaseUrl();
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(`${base}/api/mobile/courier?${qs}`);
+  return res.json();
+}
+
+async function apiPost<T>(body: Record<string, any>): Promise<T & { success: boolean; error?: string }> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/api/mobile/courier`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+export async function fetchRiderDashboard(courierId: string) {
+  return apiGet<{
+    assigned?: RiderDelivery[];
+    completed?: RiderDelivery[];
+    available?: AvailablePickup[];
+    profile?: RiderProfile;
+    notifications?: RiderNotification[];
+  }>({ courierId, view: "dashboard" });
+}
+
+export async function fetchRiderRoute(courierId: string) {
+  return apiGet<{ activeDeliveries?: RiderDelivery[] }>({ courierId, view: "route" });
+}
+
+export async function fetchRiderEarnings(courierId: string) {
+  return apiGet<Partial<EarningsPayload>>({ courierId, view: "earnings" });
+}
+
+export async function fetchRiderProfile(courierId: string) {
+  return apiGet<{
+    profile?: RiderProfile;
+    completedCount?: number;
+    notifications?: RiderNotification[];
+  }>({ courierId, view: "profile" });
+}
+
+export async function setRiderOnlineStatus(courierId: string, isOnline: boolean) {
+  return apiPost<{ isOnline?: boolean }>({
+    action: "toggle_online",
+    courierId,
+    isOnline,
+  });
+}
+
+export async function acceptPickupJob(courierId: string, vendorOrderId: string) {
+  return apiPost<{ deliveryId?: string }>({
+    action: "accept",
+    courierId,
+    vendorOrderId,
+  });
+}
+
+export async function advanceDeliveryStage(
+  courierId: string,
+  deliveryId: string,
+  nextStatus: "picked_up" | "in_transit" | "delivered",
+  opts?: { bagTempCelsius?: number; proofNote?: string }
+) {
+  return apiPost<{ status?: string }>({
+    action: "update_status",
+    courierId,
+    deliveryId,
+    nextStatus,
+    ...opts,
+  });
+}
+
+export async function toggleChecklistItem(
+  courierId: string,
+  deliveryId: string,
+  orderItemId: string
+) {
+  return apiPost<{ checkedItems?: string[] }>({
+    action: "toggle_item",
+    courierId,
+    deliveryId,
+    orderItemId,
+  });
+}
+
+export async function recordBagTemperature(
+  courierId: string,
+  deliveryId: string,
+  tempCelsius: number,
+  note?: string
+) {
+  return apiPost<{ bagTempCelsius?: number; tempLog?: any[] }>({
+    action: "log_temp",
+    courierId,
+    deliveryId,
+    tempCelsius,
+    note,
+  });
+}
+
+export async function triggerRiderCashout(courierId: string) {
+  return apiPost<{ amount?: number; payoutNumber?: string }>({
+    action: "cashout",
+    courierId,
+  });
+}
+
+export async function saveRiderProfile(
+  courierId: string,
+  input: { fullName: string; phone: string; vehicle: string; equipment: string }
+) {
+  return apiPost<{}>({
+    action: "update_profile",
+    courierId,
+    ...input,
+  });
+}
+
+export async function markAllNotificationsRead(courierId: string) {
+  return apiPost<{}>({
+    action: "mark_notifications_read",
+    courierId,
+  });
+}

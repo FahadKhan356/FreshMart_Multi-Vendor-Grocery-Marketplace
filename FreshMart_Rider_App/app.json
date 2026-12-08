@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "FreshMart Rider",
+    "slug": "freshmart-rider-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "freshmart-rider",
+    "newArchEnabled": false,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.freshmart.rider",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "FreshMart Rider uses your location for turn-by-turn delivery navigation.",
+        "NSCameraUsageDescription": "FreshMart Rider uses the camera to capture proof-of-delivery photos."
+      }
+    },
+    "android": {
+      "package": "com.freshmart.rider",
+      "permissions": ["ACCESS_FINE_LOCATION", "CAMERA"]
+    }
+  }
+}
