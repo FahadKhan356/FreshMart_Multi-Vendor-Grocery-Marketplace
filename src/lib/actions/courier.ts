@@ -349,19 +349,48 @@ export async function updateDeliveryStatus(
     updatePayload.completed_at = now;
   }
 
-  const { error: updErr } = await admin.from("deliveries").update(updatePayload).eq("id", deliveryId);
-  if (updErr) return { success: false, error: updErr.message };
-
   const vo: any = del.vendor_orders || {};
   const order: any = vo.orders || {};
   const storeName = vo.stores?.name || "the store";
-
-  // Update vendor_orders status
   const nextVoStatus = nextStatus === "delivered" ? "completed" : "dispatched";
-  await admin
-    .from("vendor_orders")
-    .update({ status: nextVoStatus, updated_at: now })
-    .eq("id", del.vendor_order_id);
+
+  // Update delivery + vendor_order + customer notification in parallel for fast mobile response
+  const parallelWrites: Promise<any>[] = [
+    Promise.resolve(admin.from("deliveries").update(updatePayload).eq("id", deliveryId)),
+    Promise.resolve(
+      admin
+        .from("vendor_orders")
+        .update({ status: nextVoStatus, updated_at: now })
+        .eq("id", del.vendor_order_id)
+    ),
+  ];
+
+  if (order.customer_id) {
+    const titleMap = {
+      picked_up: `Order picked up (${order.order_number})`,
+      in_transit: `Out for delivery (${order.order_number})`,
+      delivered: `Order delivered (${order.order_number})`,
+    };
+    const msgMap = {
+      picked_up: `Your courier picked up your groceries from ${storeName}.`,
+      in_transit: `${auth.profile.fullName} is on the way with your order from ${storeName}.`,
+      delivered: `Your delivery from ${storeName} is complete.${opts?.proofNote ? ` Note: ${opts.proofNote}` : ""}`,
+    };
+    parallelWrites.push(
+      Promise.resolve(
+        admin.from("notifications").insert({
+          user_id: order.customer_id,
+          title: titleMap[nextStatus],
+          message: msgMap[nextStatus],
+          type: "delivery",
+          link: `/orders`,
+        })
+      )
+    );
+  }
+
+  const [delUpdRes] = await Promise.all(parallelWrites);
+  if (delUpdRes?.error) return { success: false, error: delUpdRes.error.message };
 
   // Update parent order status
   if (vo.order_id) {
@@ -390,30 +419,13 @@ export async function updateDeliveryStatus(
     }
   }
 
-  // Notify customer
-  if (order.customer_id) {
-    const titleMap = {
-      picked_up: `Order picked up (${order.order_number})`,
-      in_transit: `Out for delivery (${order.order_number})`,
-      delivered: `Order delivered (${order.order_number})`,
-    };
-    const msgMap = {
-      picked_up: `Your courier picked up your groceries from ${storeName}.`,
-      in_transit: `${auth.profile.fullName} is on the way with your order from ${storeName}.`,
-      delivered: `Your delivery from ${storeName} is complete.${opts?.proofNote ? ` Note: ${opts.proofNote}` : ""}`,
-    };
-    await admin.from("notifications").insert({
-      user_id: order.customer_id,
-      title: titleMap[nextStatus],
-      message: msgMap[nextStatus],
-      type: "delivery",
-      link: `/orders`,
-    });
+  try {
+    revalidatePath("/courier");
+    revalidatePath("/courier/live-route");
+    revalidatePath("/courier/earnings");
+  } catch {
+    // ignore revalidation errors when invoked from REST route handler
   }
-
-  revalidatePath("/courier");
-  revalidatePath("/courier/live-route");
-  revalidatePath("/courier/earnings");
   return { success: true, status: nextStatus };
 }
 

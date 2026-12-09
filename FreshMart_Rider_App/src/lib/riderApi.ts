@@ -47,14 +47,20 @@ async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 
   }
 }
 
+let workingBaseUrl: string | null = null;
+
 async function fetchWithFallback(pathAndQuery: string, options?: RequestInit): Promise<Response> {
-  const primary = resolveApiBaseUrl();
+  const primary = workingBaseUrl || resolveApiBaseUrl();
   try {
-    return await fetchWithTimeout(`${primary}${pathAndQuery}`, options, 15000);
+    const res = await fetchWithTimeout(`${primary}${pathAndQuery}`, options, 25000);
+    workingBaseUrl = primary;
+    return res;
   } catch (err) {
     // On iOS Simulator, if LAN IP fails/times out, try localhost:3000 directly
     if (Platform.OS === "ios" && !primary.includes("localhost")) {
-      return await fetchWithTimeout(`http://localhost:3000${pathAndQuery}`, options, 10000);
+      const res = await fetchWithTimeout(`http://localhost:3000${pathAndQuery}`, options, 20000);
+      workingBaseUrl = "http://localhost:3000";
+      return res;
     }
     throw err;
   }
