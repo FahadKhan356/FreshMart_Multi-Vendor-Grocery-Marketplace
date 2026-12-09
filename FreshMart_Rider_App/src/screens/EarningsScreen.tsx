@@ -8,15 +8,29 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { Wallet, ArrowUpRight, Sparkles, CheckCircle2, Calendar } from "lucide-react-native";
+import {
+  Wallet,
+  ArrowUpRight,
+  Sparkles,
+  CheckCircle2,
+  Calendar,
+  CreditCard,
+  ShieldCheck,
+  Zap,
+} from "lucide-react-native";
 import { COLORS, FONTS, RADII, SHADOWS, formatMoney } from "../theme/theme";
 import { useRiderAuthStore } from "../store/riderAuthStore";
-import { fetchRiderEarnings, triggerRiderCashout } from "../lib/riderApi";
+import {
+  fetchRiderEarnings,
+  setupRiderStripeConnect,
+  triggerRiderCashout,
+} from "../lib/riderApi";
 import type { EarningsPayload } from "../types";
 
 const EMPTY_EARNINGS: EarningsPayload = {
@@ -38,6 +52,10 @@ export function EarningsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cashingOut, setCashingOut] = useState(false);
+  const [connectingStripe, setConnectingStripe] = useState(false);
+  const [payoutMethod, setPayoutMethod] = useState<"stripe_standard" | "stripe_instant">(
+    "stripe_standard"
+  );
   const [tab, setTab] = useState<"trips" | "payouts">("trips");
   const hasLoadedRef = useRef(false);
 
@@ -63,6 +81,7 @@ export function EarningsScreen() {
             dailyTotals: res.dailyTotals || [],
             completedDeliveries: res.completedDeliveries || [],
             payouts: res.payouts || [],
+            stripeStatus: res.stripeStatus,
           });
         }
       } finally {
@@ -79,24 +98,64 @@ export function EarningsScreen() {
     }, [loadEarnings])
   );
 
+  const isStripeConnected = Boolean(data.stripeStatus?.connected);
+
+  const handleConnectStripe = async () => {
+    if (!rider?.id || connectingStripe) return;
+    setConnectingStripe(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const res = await setupRiderStripeConnect(rider.id);
+    if (res.success) {
+      if (res.onboardingUrl) {
+        Linking.openURL(res.onboardingUrl).catch(() => {});
+      } else {
+        Alert.alert(
+          "Stripe Payouts Connected",
+          `Your rider wallet is now linked to ${res.bankName || "Stripe"} (•••• ${res.bankLast4 || "4242"}). You can cash out anytime.`
+        );
+      }
+      await loadEarnings(true);
+    } else {
+      Alert.alert("Stripe Setup Failed", res.error || "Could not connect Stripe account.");
+    }
+    setConnectingStripe(false);
+  };
+
   const handleCashout = () => {
     if (!rider?.id || cashingOut || data.availableBalance <= 0) return;
+    if (!isStripeConnected) {
+      Alert.alert(
+        "Connect Stripe First",
+        "Link your Stripe payout account once to receive fast bank & debit card payouts.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Connect Stripe", onPress: handleConnectStripe },
+        ]
+      );
+      return;
+    }
+
+    const methodText =
+      payoutMethod === "stripe_instant"
+        ? "Stripe Instant Debit (1.5% max $1.50 fee)"
+        : "Stripe Express ACH (Free)";
+
     Alert.alert(
-      "Instant Cashout (Free ACH)",
-      `Transfer ${formatMoney(data.availableBalance)} to your linked bank account now?`,
+      "Cash Out via Stripe",
+      `Send ${formatMoney(data.availableBalance)} via ${methodText} to ${data.stripeStatus?.bankName || "Stripe"} (•••• ${data.stripeStatus?.bankLast4 || "4242"})?`,
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Cash Out",
+          text: "Send via Stripe",
           onPress: async () => {
             setCashingOut(true);
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-            const res = await triggerRiderCashout(rider.id);
+            const res = await triggerRiderCashout(rider.id, payoutMethod);
             if (res.success) {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
               Alert.alert(
-                "Cashout Sent!",
-                `${formatMoney(res.amount || data.availableBalance)} sent via Free ACH (${res.payoutNumber || "Processed"}).`
+                "Stripe Payout Sent!",
+                `${formatMoney(res.netAmount ?? res.amount ?? data.availableBalance)} sent via ${res.method || "Stripe"}.\nTransfer ID: ${res.stripeTransferId || res.payoutNumber}`
               );
               await loadEarnings(true);
             } else {
@@ -140,7 +199,7 @@ export function EarningsScreen() {
               <Wallet size={13} color={COLORS.amber} />
               <Text style={styles.walletPillText}>AVAILABLE BALANCE</Text>
             </View>
-            <Text style={styles.achLabel}>Free ACH</Text>
+            <Text style={styles.achLabel}>Powered by Stripe</Text>
           </View>
 
           <Text style={styles.heroAmount}>{formatMoney(data.availableBalance)}</Text>
@@ -150,24 +209,102 @@ export function EarningsScreen() {
           </Text>
 
           <TouchableOpacity
-            onPress={handleCashout}
-            disabled={cashingOut || data.availableBalance <= 0}
+            onPress={isStripeConnected ? handleCashout : handleConnectStripe}
+            disabled={cashingOut || connectingStripe || (isStripeConnected && data.availableBalance <= 0)}
             activeOpacity={0.85}
             style={[
               styles.cashoutBtn,
-              (cashingOut || data.availableBalance <= 0) && { opacity: 0.5 },
+              (cashingOut || connectingStripe || (isStripeConnected && data.availableBalance <= 0)) && {
+                opacity: 0.55,
+              },
             ]}
           >
-            {cashingOut ? (
+            {cashingOut || connectingStripe ? (
               <ActivityIndicator color={COLORS.text} />
             ) : (
               <>
-                <Text style={styles.cashoutBtnText}>Cash Out Now</Text>
+                <Text style={styles.cashoutBtnText}>
+                  {isStripeConnected ? "Cash Out via Stripe" : "Connect Stripe Payouts"}
+                </Text>
                 <ArrowUpRight size={18} color={COLORS.text} />
               </>
             )}
           </TouchableOpacity>
         </LinearGradient>
+
+        {/* Stripe Payout Gateway Card */}
+        <View style={[styles.stripeCard, SHADOWS.card]}>
+          <View style={styles.stripeTopRow}>
+            <View style={styles.stripeLeft}>
+              <View style={styles.stripeIconBox}>
+                <CreditCard size={18} color="#635BFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stripeTitle}>Stripe Payout Gateway</Text>
+                <Text style={styles.stripeSub}>
+                  {isStripeConnected
+                    ? `${data.stripeStatus?.bankName || "Stripe Express"} •••• ${data.stripeStatus?.bankLast4 || "4242"}`
+                    : "Connect your bank or debit card via Stripe Express"}
+                </Text>
+              </View>
+            </View>
+            {isStripeConnected ? (
+              <View style={styles.stripeVerifiedPill}>
+                <ShieldCheck size={12} color={COLORS.forest} />
+                <Text style={styles.stripeVerifiedText}>Connected</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={handleConnectStripe}
+                disabled={connectingStripe}
+                style={styles.stripeConnectBtn}
+              >
+                <Text style={styles.stripeConnectText}>Setup</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {isStripeConnected && (
+            <View style={styles.methodRow}>
+              <TouchableOpacity
+                onPress={() => setPayoutMethod("stripe_standard")}
+                style={[
+                  styles.methodChip,
+                  payoutMethod === "stripe_standard" && styles.methodChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.methodChipText,
+                    payoutMethod === "stripe_standard" && styles.methodChipTextActive,
+                  ]}
+                >
+                  Standard ACH (Free)
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setPayoutMethod("stripe_instant")}
+                style={[
+                  styles.methodChip,
+                  payoutMethod === "stripe_instant" && styles.methodChipActive,
+                ]}
+              >
+                <Zap
+                  size={12}
+                  color={payoutMethod === "stripe_instant" ? COLORS.white : COLORS.amberDark}
+                />
+                <Text
+                  style={[
+                    styles.methodChipText,
+                    payoutMethod === "stripe_instant" && styles.methodChipTextActive,
+                  ]}
+                >
+                  Instant Debit
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
 
         {/* 3 Clean KPI Tiles */}
         <View style={styles.kpiRow}>
@@ -300,6 +437,7 @@ export function EarningsScreen() {
                       </View>
                       <Text style={styles.rowSub}>
                         {p.method} • {new Date(p.createdAt).toLocaleDateString()}
+                        {p.stripeTransferId ? ` • ${p.stripeTransferId}` : ""}
                       </Text>
                     </View>
                     <Text style={styles.rowMoney}>{formatMoney(p.amount)}</Text>
@@ -544,5 +682,94 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extrabold,
     fontSize: 14,
     color: COLORS.primary,
+  },
+  stripeCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.xl,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 12,
+  },
+  stripeTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  stripeLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  stripeIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#EEF2FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stripeTitle: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  stripeSub: {
+    fontFamily: FONTS.medium,
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 1,
+  },
+  stripeVerifiedPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+  },
+  stripeVerifiedText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 10,
+    color: COLORS.forest,
+  },
+  stripeConnectBtn: {
+    backgroundColor: "#635BFF",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADII.md,
+  },
+  stripeConnectText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 12,
+    color: COLORS.white,
+  },
+  methodRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  methodChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  methodChipActive: {
+    backgroundColor: COLORS.forest,
+  },
+  methodChipText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: COLORS.textSecondary,
+  },
+  methodChipTextActive: {
+    color: COLORS.white,
   },
 });

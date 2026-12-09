@@ -3,14 +3,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatPrice } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/authStore";
-import { getCourierEarningsData, requestCourierCashout } from "@/lib/actions/courier";
+import {
+  getCourierEarningsData,
+  requestCourierCashout,
+  setupCourierStripeConnect,
+} from "@/lib/actions/courier";
 import type { CourierDeliveryDTO, CourierPayoutDTO, DailyEarningsDTO } from "@/lib/data/courier";
-import { CheckCircle2, AlertCircle, Loader2, Wallet } from "lucide-react";
+import { CheckCircle2, AlertCircle, Loader2, Wallet, CreditCard, ShieldCheck, Zap } from "lucide-react";
 
 export default function CourierEarningsPage() {
   const user = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(true);
   const [cashingOut, setCashingOut] = useState(false);
+  const [connectingStripe, setConnectingStripe] = useState(false);
+  const [payoutMethod, setPayoutMethod] = useState<"stripe_standard" | "stripe_instant">("stripe_standard");
+  const [stripeStatus, setStripeStatus] = useState<{
+    connected: boolean;
+    accountId: string | null;
+    payoutsEnabled: boolean;
+    bankLast4: string | null;
+    bankName: string | null;
+  }>({ connected: false, accountId: null, payoutsEnabled: false, bankLast4: null, bankName: null });
   const [todayTotal, setTodayTotal] = useState(0);
   const [todayTrips, setTodayTrips] = useState(0);
   const [totalTips, setTotalTips] = useState(0);
@@ -34,6 +47,9 @@ export default function CourierEarningsPage() {
       setDailyTotals(res.dailyTotals || []);
       setCompletedDeliveries(res.completedDeliveries || []);
       setPayouts(res.payouts || []);
+      if (res.stripeStatus) {
+        setStripeStatus(res.stripeStatus);
+      }
     } else {
       setFeedback({ type: "error", text: res.error || "Failed to load earnings." });
     }
@@ -44,15 +60,45 @@ export default function CourierEarningsPage() {
     loadEarnings();
   }, [loadEarnings]);
 
+  const handleConnectStripe = async () => {
+    if (!user?.id || connectingStripe) return;
+    setConnectingStripe(true);
+    setFeedback(null);
+    const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+    const res = await setupCourierStripeConnect(user.id, origin);
+    if (res.success) {
+      if (res.onboardingUrl) {
+        window.open(res.onboardingUrl, "_blank", "noopener,noreferrer");
+        setFeedback({
+          type: "success",
+          text: "Stripe Express onboarding opened. Complete setup to receive instant bank payouts.",
+        });
+      } else {
+        setFeedback({
+          type: "success",
+          text: `Stripe Payouts connected (${res.bankName || "Stripe"} •••• ${res.bankLast4 || "4242"}).`,
+        });
+      }
+      await loadEarnings();
+    } else {
+      setFeedback({ type: "error", text: res.error || "Failed to connect Stripe." });
+    }
+    setConnectingStripe(false);
+  };
+
   const handleCashout = async () => {
     if (!user?.id || cashingOut || availableBalance <= 0) return;
+    if (!stripeStatus.connected) {
+      await handleConnectStripe();
+      return;
+    }
     setCashingOut(true);
     setFeedback(null);
-    const res = await requestCourierCashout(user.id);
+    const res = await requestCourierCashout(user.id, payoutMethod);
     if (res.success) {
       setFeedback({
         type: "success",
-        text: `Cashout ${res.payoutNumber} for ${formatPrice(res.amount || 0)} initiated via Free ACH!`,
+        text: `Stripe Payout ${res.payoutNumber} (${formatPrice(res.netAmount ?? res.amount ?? 0)}) sent via ${res.method || "Stripe"}! Ref: ${res.stripeTransferId || "processed"}`,
       });
       await loadEarnings();
       window.dispatchEvent(new Event("freshmart:courier-updated"));
@@ -120,18 +166,67 @@ export default function CourierEarningsPage() {
           </span>
         </div>
 
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Available for Instant Cashout
-          </span>
+        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Available for Stripe Cashout
+            </span>
+            {stripeStatus.connected ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                <ShieldCheck className="w-3 h-3" /> Stripe •••• {stripeStatus.bankLast4 || "4242"}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px]">
+                <CreditCard className="w-3 h-3" /> Stripe Express
+              </span>
+            )}
+          </div>
           <p className="text-3xl font-extrabold text-emerald-700">{formatPrice(availableBalance)}</p>
+
+          {stripeStatus.connected && (
+            <div className="flex gap-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setPayoutMethod("stripe_standard")}
+                className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                  payoutMethod === "stripe_standard"
+                    ? "bg-emerald-700 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                Standard (Free)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPayoutMethod("stripe_instant")}
+                className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                  payoutMethod === "stripe_instant"
+                    ? "bg-emerald-700 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <Zap className="w-3 h-3" /> Instant Debit
+              </button>
+            </div>
+          )}
+
           <button
-            onClick={handleCashout}
-            disabled={cashingOut || availableBalance <= 0}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs mt-1 inline-flex items-center gap-1.5 disabled:opacity-50"
+            onClick={stripeStatus.connected ? handleCashout : handleConnectStripe}
+            disabled={cashingOut || connectingStripe || (stripeStatus.connected && availableBalance <= 0)}
+            className="w-full px-4 py-2.5 rounded-xl bg-[#635BFF] hover:bg-[#5249F5] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
           >
-            {cashingOut ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />}
-            <span>{availableBalance > 0 ? "Cash Out Now (Free ACH)" : "No Balance Available"}</span>
+            {cashingOut || connectingStripe ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Wallet className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {!stripeStatus.connected
+                ? "Connect Stripe Payouts"
+                : availableBalance > 0
+                ? "Cash Out via Stripe"
+                : "No Balance Available"}
+            </span>
           </button>
         </div>
       </div>
@@ -226,6 +321,11 @@ export default function CourierEarningsPage() {
                   <span className="text-slate-500 ml-2">
                     {p.method} • {new Date(p.createdAt).toLocaleString()}
                   </span>
+                  {p.stripeTransferId && (
+                    <span className="ml-2 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-[10px] font-bold">
+                      {p.stripeTransferId}
+                    </span>
+                  )}
                 </div>
                 <span className="font-extrabold text-emerald-700">{formatPrice(p.amount)}</span>
               </div>
