@@ -66,16 +66,18 @@ export function LiveRouteScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const rider = useRiderAuthStore((s) => s.rider);
+  const cachedDeliveries = useRiderAuthStore((s) => s.activeDeliveries);
+  const setActiveDeliveries = useRiderAuthStore((s) => s.setActiveDeliveries);
   const requestedId: string | undefined = route.params?.deliveryId;
 
-  const [deliveries, setDeliveries] = useState<RiderDelivery[]>([]);
-  const [selectedId, setSelectedId] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [deliveries, setDeliveries] = useState<RiderDelivery[]>(cachedDeliveries);
+  const [selectedId, setSelectedId] = useState<string>(requestedId || cachedDeliveries[0]?.id || "");
+  const [loading, setLoading] = useState(cachedDeliveries.length === 0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const selectedIdRef = useRef<string>("");
-  const hasLoadedOnceRef = useRef<boolean>(false);
+  const selectedIdRef = useRef<string>(requestedId || cachedDeliveries[0]?.id || "");
+  const hasLoadedOnceRef = useRef<boolean>(cachedDeliveries.length > 0);
 
   // Live GPS + Simulation state
   const [riderCoords, setRiderCoords] = useState<{
@@ -113,6 +115,7 @@ export function LiveRouteScreen() {
         if (res.success && res.activeDeliveries) {
           hasLoadedOnceRef.current = true;
           setDeliveries(res.activeDeliveries);
+          setActiveDeliveries(res.activeDeliveries);
           if (res.activeDeliveries.length > 0) {
             const match =
               (requestedId && res.activeDeliveries.find((d) => d.id === requestedId)) ||
@@ -147,10 +150,39 @@ export function LiveRouteScreen() {
     [rider?.id, requestedId]
   );
 
+  useEffect(() => {
+    if (cachedDeliveries.length > 0 && deliveries.length === 0) {
+      setDeliveries(cachedDeliveries);
+      hasLoadedOnceRef.current = true;
+      setLoading(false);
+      setLoadError(null);
+      const match =
+        (requestedId && cachedDeliveries.find((d) => d.id === requestedId)) || cachedDeliveries[0];
+      if (match) {
+        selectedIdRef.current = match.id;
+        setSelectedId(match.id);
+        setTempVal(Number(match.bagTempCelsius ?? 3.4));
+        setProofNote(match.proofNote || "");
+        if (match.riderLat && match.riderLng) {
+          setRiderCoords({
+            lat: match.riderLat,
+            lng: match.riderLng,
+            heading: match.riderHeading ?? 0,
+            speedKmh: match.riderSpeedKmh ?? 0,
+          });
+        }
+      }
+    }
+  }, [cachedDeliveries, deliveries.length, requestedId]);
+
   useFocusEffect(
     useCallback(() => {
-      loadRoute(hasLoadedOnceRef.current);
-    }, [loadRoute])
+      if (requestedId) {
+        selectedIdRef.current = requestedId;
+        setSelectedId(requestedId);
+      }
+      loadRoute(hasLoadedOnceRef.current || cachedDeliveries.length > 0);
+    }, [loadRoute, requestedId, cachedDeliveries.length])
   );
 
   const active = useMemo(

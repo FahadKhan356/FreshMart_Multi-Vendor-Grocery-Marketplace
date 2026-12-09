@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../lib/supabase";
-import type { RiderProfile } from "../types";
+import type { RiderDelivery, RiderProfile } from "../types";
 
 const STORAGE_KEY = "freshmart_rider_session_v1";
 
@@ -18,15 +18,18 @@ const DEMO_RIDER: RiderProfile = {
 
 interface RiderAuthState {
   rider: RiderProfile | null;
+  activeDeliveries: RiderDelivery[];
   hydrated: boolean;
   hydrate: () => Promise<void>;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   setProfile: (partial: Partial<RiderProfile>) => void;
+  setActiveDeliveries: (list: RiderDelivery[]) => void;
   logout: () => Promise<void>;
 }
 
 export const useRiderAuthStore = create<RiderAuthState>((set, get) => ({
   rider: null,
+  activeDeliveries: [],
   hydrated: false,
 
   hydrate: async () => {
@@ -120,6 +123,10 @@ export const useRiderAuthStore = create<RiderAuthState>((set, get) => ({
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
   },
 
+  setActiveDeliveries: (list) => {
+    set({ activeDeliveries: list });
+  },
+
   logout: async () => {
     try {
       await supabase.auth.signOut();
@@ -127,6 +134,6 @@ export const useRiderAuthStore = create<RiderAuthState>((set, get) => ({
       // ignore
     }
     await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
-    set({ rider: null });
+    set({ rider: null, activeDeliveries: [] });
   },
 }));

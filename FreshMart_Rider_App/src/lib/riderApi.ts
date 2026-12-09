@@ -37,7 +37,7 @@ export function resolveApiBaseUrl(): string {
   return "http://localhost:3000";
 }
 
-async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 8000): Promise<Response> {
+async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 15000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -47,11 +47,23 @@ async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 
   }
 }
 
+async function fetchWithFallback(pathAndQuery: string, options?: RequestInit): Promise<Response> {
+  const primary = resolveApiBaseUrl();
+  try {
+    return await fetchWithTimeout(`${primary}${pathAndQuery}`, options, 15000);
+  } catch (err) {
+    // On iOS Simulator, if LAN IP fails/times out, try localhost:3000 directly
+    if (Platform.OS === "ios" && !primary.includes("localhost")) {
+      return await fetchWithTimeout(`http://localhost:3000${pathAndQuery}`, options, 10000);
+    }
+    throw err;
+  }
+}
+
 async function apiGet<T>(params: Record<string, string>): Promise<T & { success: boolean; error?: string }> {
   try {
-    const base = resolveApiBaseUrl();
     const qs = new URLSearchParams(params).toString();
-    const res = await fetchWithTimeout(`${base}/api/mobile/courier?${qs}`);
+    const res = await fetchWithFallback(`/api/mobile/courier?${qs}`);
     const text = await res.text();
     try {
       return JSON.parse(text);
@@ -69,8 +81,7 @@ async function apiGet<T>(params: Record<string, string>): Promise<T & { success:
 
 async function apiPost<T>(body: Record<string, any>): Promise<T & { success: boolean; error?: string }> {
   try {
-    const base = resolveApiBaseUrl();
-    const res = await fetchWithTimeout(`${base}/api/mobile/courier`, {
+    const res = await fetchWithFallback(`/api/mobile/courier`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

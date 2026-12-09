@@ -47,6 +47,7 @@ export function DashboardScreen() {
   const navigation = useNavigation<any>();
   const rider = useRiderAuthStore((s) => s.rider);
   const setProfile = useRiderAuthStore((s) => s.setProfile);
+  const setActiveDeliveries = useRiderAuthStore((s) => s.setActiveDeliveries);
 
   const [assigned, setAssigned] = useState<RiderDelivery[]>([]);
   const [available, setAvailable] = useState<AvailablePickup[]>([]);
@@ -70,7 +71,9 @@ export function DashboardScreen() {
         const res = await fetchRiderDashboard(rider.id);
         if (res.success) {
           hasLoadedRef.current = true;
-          setAssigned(res.assigned || []);
+          const nextAssigned = res.assigned || [];
+          setAssigned(nextAssigned);
+          setActiveDeliveries(nextAssigned);
           setAvailable(res.available || []);
           setCompleted(res.completed || []);
           if (res.profile) {
@@ -86,7 +89,7 @@ export function DashboardScreen() {
         setRefreshing(false);
       }
     },
-    [rider?.id, setProfile]
+    [rider?.id, setProfile, setActiveDeliveries]
   );
 
   useFocusEffect(
