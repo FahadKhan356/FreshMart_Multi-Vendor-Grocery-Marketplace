@@ -71,7 +71,11 @@ export function LiveRouteScreen() {
   const [deliveries, setDeliveries] = useState<RiderDelivery[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const selectedIdRef = useRef<string>("");
+  const hasLoadedOnceRef = useRef<boolean>(false);
 
   // Live GPS + Simulation state
   const [riderCoords, setRiderCoords] = useState<{
@@ -98,17 +102,23 @@ export function LiveRouteScreen() {
 
   const loadRoute = useCallback(
     async (silent = false) => {
-      if (!rider?.id) return;
+      if (!rider?.id) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
+      setLoadError(null);
       try {
         const res = await fetchRiderRoute(rider.id);
         if (res.success && res.activeDeliveries) {
+          hasLoadedOnceRef.current = true;
           setDeliveries(res.activeDeliveries);
           if (res.activeDeliveries.length > 0) {
             const match =
               (requestedId && res.activeDeliveries.find((d) => d.id === requestedId)) ||
-              res.activeDeliveries.find((d) => d.id === selectedId) ||
+              res.activeDeliveries.find((d) => d.id === selectedIdRef.current) ||
               res.activeDeliveries[0];
+            selectedIdRef.current = match.id;
             setSelectedId(match.id);
             setTempVal(Number(match.bagTempCelsius ?? 3.4));
             setProofNote(match.proofNote || "");
@@ -121,21 +131,26 @@ export function LiveRouteScreen() {
               }));
             }
           } else {
+            selectedIdRef.current = "";
             setSelectedId("");
           }
+        } else if (!res.success) {
+          setLoadError(res.error || "Could not load route.");
         }
+      } catch (err: any) {
+        setLoadError(err?.message || "Could not load route.");
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [rider?.id, requestedId, selectedId]
+    [rider?.id, requestedId]
   );
 
   useFocusEffect(
     useCallback(() => {
-      loadRoute(deliveries.length > 0);
-    }, [loadRoute, deliveries.length])
+      loadRoute(hasLoadedOnceRef.current);
+    }, [loadRoute])
   );
 
   const active = useMemo(
@@ -380,12 +395,20 @@ export function LiveRouteScreen() {
           <View style={styles.emptyIcon}>
             <Navigation size={30} color={COLORS.primary} />
           </View>
-          <Text style={styles.emptyTitle}>No Active Route</Text>
-          <Text style={styles.emptySub}>
-            Accept a nearby pickup from the Jobs tab to launch real-time open-source GPS navigation.
+          <Text style={styles.emptyTitle}>
+            {loadError ? "Backend Not Connected" : "No Active Route"}
           </Text>
-          <TouchableOpacity onPress={() => navigation.navigate("Jobs")} style={styles.goJobsBtn}>
-            <Text style={styles.goJobsBtnText}>View Available Jobs</Text>
+          <Text style={styles.emptySub}>
+            {loadError ||
+              "Accept a nearby pickup from the Jobs tab to launch real-time open-source GPS navigation."}
+          </Text>
+          <TouchableOpacity
+            onPress={() => (loadError ? loadRoute(false) : navigation.navigate("Jobs"))}
+            style={styles.goJobsBtn}
+          >
+            <Text style={styles.goJobsBtnText}>
+              {loadError ? "Retry Connection" : "View Available Jobs"}
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -436,6 +459,7 @@ export function LiveRouteScreen() {
                 key={d.id}
                 onPress={() => {
                   setIsSimulating(false);
+                  selectedIdRef.current = d.id;
                   setSelectedId(d.id);
                   setTempVal(Number(d.bagTempCelsius ?? 3.4));
                   setProofNote(d.proofNote || "");

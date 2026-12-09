@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -39,14 +39,19 @@ export function EarningsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [cashingOut, setCashingOut] = useState(false);
   const [tab, setTab] = useState<"trips" | "payouts">("trips");
+  const hasLoadedRef = useRef(false);
 
   const loadEarnings = useCallback(
     async (silent = false) => {
-      if (!rider?.id) return;
+      if (!rider?.id) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
       try {
         const res = await fetchRiderEarnings(rider.id);
         if (res.success) {
+          hasLoadedRef.current = true;
           setData({
             todayTotal: res.todayTotal ?? 0,
             todayTrips: res.todayTrips ?? 0,
@@ -70,8 +75,8 @@ export function EarningsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadEarnings(data.lifetimeEarned > 0);
-    }, [loadEarnings, data.lifetimeEarned])
+      loadEarnings(hasLoadedRef.current);
+    }, [loadEarnings])
   );
 
   const handleCashout = () => {

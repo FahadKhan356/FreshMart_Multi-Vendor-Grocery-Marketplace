@@ -37,21 +37,57 @@ export function resolveApiBaseUrl(): string {
   return "http://localhost:3000";
 }
 
+async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 8000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function apiGet<T>(params: Record<string, string>): Promise<T & { success: boolean; error?: string }> {
-  const base = resolveApiBaseUrl();
-  const qs = new URLSearchParams(params).toString();
-  const res = await fetch(`${base}/api/mobile/courier?${qs}`);
-  return res.json();
+  try {
+    const base = resolveApiBaseUrl();
+    const qs = new URLSearchParams(params).toString();
+    const res = await fetchWithTimeout(`${base}/api/mobile/courier?${qs}`);
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { success: false, error: `Server returned HTTP ${res.status}` } as any;
+    }
+  } catch (err: any) {
+    const msg =
+      err?.name === "AbortError"
+        ? "Backend timed out. Make sure 'npm run dev' is running on port 3000."
+        : "Cannot reach FreshMart backend (port 3000). Run 'npm run dev' in root folder.";
+    return { success: false, error: msg } as any;
+  }
 }
 
 async function apiPost<T>(body: Record<string, any>): Promise<T & { success: boolean; error?: string }> {
-  const base = resolveApiBaseUrl();
-  const res = await fetch(`${base}/api/mobile/courier`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return res.json();
+  try {
+    const base = resolveApiBaseUrl();
+    const res = await fetchWithTimeout(`${base}/api/mobile/courier`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { success: false, error: `Server returned HTTP ${res.status}` } as any;
+    }
+  } catch (err: any) {
+    const msg =
+      err?.name === "AbortError"
+        ? "Backend timed out. Make sure 'npm run dev' is running on port 3000."
+        : "Cannot reach FreshMart backend (port 3000). Run 'npm run dev' in root folder.";
+    return { success: false, error: msg } as any;
+  }
 }
 
 export async function fetchRiderDashboard(courierId: string) {

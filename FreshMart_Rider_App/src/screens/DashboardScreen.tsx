@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -55,23 +55,32 @@ export function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [togglingDuty, setTogglingDuty] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const loadDashboard = useCallback(
     async (silent = false) => {
-      if (!rider?.id) return;
+      if (!rider?.id) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
+      setLoadError(null);
       try {
         const res = await fetchRiderDashboard(rider.id);
         if (res.success) {
+          hasLoadedRef.current = true;
           setAssigned(res.assigned || []);
           setAvailable(res.available || []);
           setCompleted(res.completed || []);
           if (res.profile) {
             setProfile(res.profile);
           }
+        } else {
+          setLoadError(res.error || "Could not load jobs.");
         }
-      } catch {
-        // Keep current view on transient network drop
+      } catch (err: any) {
+        setLoadError(err?.message || "Could not load jobs.");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -82,8 +91,8 @@ export function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadDashboard(assigned.length > 0 || available.length > 0);
-    }, [loadDashboard, assigned.length, available.length])
+      loadDashboard(hasLoadedRef.current);
+    }, [loadDashboard])
   );
 
   const handleToggleOnline = async () => {
@@ -197,6 +206,19 @@ export function DashboardScreen() {
             </Text>
           </View>
         </View>
+
+        {loadError && (
+          <TouchableOpacity
+            onPress={() => loadDashboard(false)}
+            activeOpacity={0.85}
+            style={[styles.offlineBanner, { backgroundColor: COLORS.dangerLight }]}
+          >
+            <Radio size={16} color={COLORS.danger} />
+            <Text style={[styles.offlineBannerText, { color: COLORS.danger }]}>
+              {loadError} (Tap to retry)
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {!isOnline && (
           <View style={styles.offlineBanner}>
