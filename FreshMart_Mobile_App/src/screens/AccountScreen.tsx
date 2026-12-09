@@ -44,6 +44,7 @@ import {
 import { COLORS, FONTS, RADII, SHADOWS } from "../theme/theme";
 import { LocationPickerModal, PickedLocation } from "../components/LocationPickerModal";
 import { DraggableBottomSheet } from "../components/DraggableBottomSheet";
+import { CustomerLiveTrackModal } from "../components/CustomerLiveTrackModal";
 import { AnimatedReveal } from "../components/AnimatedReveal";
 import { useAuthStore } from "../store/authStore";
 import { useCartStore } from "../store/cartStore";
@@ -83,6 +84,7 @@ export function AccountScreen() {
   // Address modal state
   const [addrModalOpen, setAddrModalOpen] = useState(false);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
+  const [liveTrackOrder, setLiveTrackOrder] = useState<{ id: string; orderNumber: string } | null>(null);
   const [editingAddrId, setEditingAddrId] = useState<string | null>(null);
   const [savingAddr, setSavingAddr] = useState(false);
   const [addrForm, setAddrForm] = useState({
@@ -419,6 +421,21 @@ export function AccountScreen() {
                     />
                   </View>
                 </View>
+
+                <TouchableOpacity
+                  onPress={() =>
+                    setLiveTrackOrder({
+                      id: activeOrder.id,
+                      orderNumber: activeOrder.order_number,
+                    })
+                  }
+                  activeOpacity={0.85}
+                  style={styles.trackMapBtn}
+                >
+                  <MapPin size={16} color="#052E16" />
+                  <Text style={styles.trackMapBtnText}>Track Rider Live on Map</Text>
+                  <ArrowRight size={15} color="#052E16" />
+                </TouchableOpacity>
               </View>
             ) : null}
 
@@ -819,6 +836,13 @@ export function AccountScreen() {
           }));
         }}
       />
+
+      <CustomerLiveTrackModal
+        visible={Boolean(liveTrackOrder)}
+        orderId={liveTrackOrder?.id || null}
+        orderNumber={liveTrackOrder?.orderNumber || ""}
+        onClose={() => setLiveTrackOrder(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -1086,6 +1110,21 @@ const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 4,
     backgroundColor: COLORS.emerald[400],
+  },
+  trackMapBtn: {
+    marginTop: 12,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#F59E0B",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  trackMapBtnText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: "#052E16",
   },
   card: {
     backgroundColor: COLORS.white,
