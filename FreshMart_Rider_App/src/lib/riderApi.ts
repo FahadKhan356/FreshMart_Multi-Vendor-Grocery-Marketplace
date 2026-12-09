@@ -192,6 +192,27 @@ export async function recordBagTemperature(
   });
 }
 
+export async function saveRiderBankAccount(
+  courierId: string,
+  input: {
+    accountHolder: string;
+    bankName: string;
+    routingNumber: string;
+    accountNumber: string;
+  }
+) {
+  return apiPost<{
+    bankName?: string;
+    bankLast4?: string;
+    bankAccountHolder?: string;
+    accountId?: string;
+  }>({
+    action: "save_bank_account",
+    courierId,
+    ...input,
+  });
+}
+
 export async function setupRiderStripeConnect(courierId: string) {
   return apiPost<{
     onboardingUrl?: string | null;

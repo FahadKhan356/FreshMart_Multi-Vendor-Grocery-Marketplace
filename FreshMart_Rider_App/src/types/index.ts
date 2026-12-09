@@ -115,6 +115,7 @@ export interface StripePayoutStatus {
   payoutsEnabled: boolean;
   bankLast4: string | null;
   bankName: string | null;
+  bankAccountHolder?: string | null;
 }
 
 export interface EarningsPayload {

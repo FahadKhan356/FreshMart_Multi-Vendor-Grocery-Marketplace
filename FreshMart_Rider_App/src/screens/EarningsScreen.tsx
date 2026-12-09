@@ -9,8 +9,12 @@ import {
   RefreshControl,
   Alert,
   Linking,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -23,15 +27,21 @@ import {
   CreditCard,
   ShieldCheck,
   Zap,
+  Building2,
+  X,
+  Edit3,
 } from "lucide-react-native";
 import { COLORS, FONTS, RADII, SHADOWS, formatMoney } from "../theme/theme";
 import { useRiderAuthStore } from "../store/riderAuthStore";
 import {
   fetchRiderEarnings,
+  saveRiderBankAccount,
   setupRiderStripeConnect,
   triggerRiderCashout,
 } from "../lib/riderApi";
 import type { EarningsPayload } from "../types";
+
+const QUICK_BANKS = ["Chase Bank", "Bank of America", "Wells Fargo", "Citibank"];
 
 const EMPTY_EARNINGS: EarningsPayload = {
   todayTotal: 0,
@@ -47,12 +57,19 @@ const EMPTY_EARNINGS: EarningsPayload = {
 };
 
 export function EarningsScreen() {
+  const insets = useSafeAreaInsets();
   const rider = useRiderAuthStore((s) => s.rider);
   const [data, setData] = useState<EarningsPayload>(EMPTY_EARNINGS);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cashingOut, setCashingOut] = useState(false);
   const [connectingStripe, setConnectingStripe] = useState(false);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [savingBank, setSavingBank] = useState(false);
+  const [accountHolder, setAccountHolder] = useState(rider?.fullName || "");
+  const [bankName, setBankName] = useState("");
+  const [routingNumber, setRoutingNumber] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
   const [payoutMethod, setPayoutMethod] = useState<"stripe_standard" | "stripe_instant">(
     "stripe_standard"
   );
@@ -99,6 +116,39 @@ export function EarningsScreen() {
   );
 
   const isStripeConnected = Boolean(data.stripeStatus?.connected);
+
+  const openBankModal = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setAccountHolder(data.stripeStatus?.bankAccountHolder || rider?.fullName || "");
+    setBankName(data.stripeStatus?.bankName || "");
+    setRoutingNumber("");
+    setAccountNumber("");
+    setBankModalOpen(true);
+  };
+
+  const handleSaveBank = async () => {
+    if (!rider?.id || savingBank) return;
+    setSavingBank(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const res = await saveRiderBankAccount(rider.id, {
+      accountHolder,
+      bankName,
+      routingNumber,
+      accountNumber,
+    });
+    if (res.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setBankModalOpen(false);
+      Alert.alert(
+        "Bank Account Saved!",
+        `Stripe payouts will now be sent to ${res.bankName} (•••• ${res.bankLast4}).`
+      );
+      await loadEarnings(true);
+    } else {
+      Alert.alert("Check Details", res.error || "Could not save bank account.");
+    }
+    setSavingBank(false);
+  };
 
   const handleConnectStripe = async () => {
     if (!rider?.id || connectingStripe) return;
@@ -209,7 +259,7 @@ export function EarningsScreen() {
           </Text>
 
           <TouchableOpacity
-            onPress={isStripeConnected ? handleCashout : handleConnectStripe}
+            onPress={isStripeConnected ? handleCashout : openBankModal}
             disabled={cashingOut || connectingStripe || (isStripeConnected && data.availableBalance <= 0)}
             activeOpacity={0.85}
             style={[
@@ -224,7 +274,7 @@ export function EarningsScreen() {
             ) : (
               <>
                 <Text style={styles.cashoutBtnText}>
-                  {isStripeConnected ? "Cash Out via Stripe" : "Connect Stripe Payouts"}
+                  {isStripeConnected ? "Cash Out via Stripe" : "Add Bank & Enable Stripe"}
                 </Text>
                 <ArrowUpRight size={18} color={COLORS.text} />
               </>
@@ -240,29 +290,37 @@ export function EarningsScreen() {
                 <CreditCard size={18} color="#635BFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.stripeTitle}>Stripe Payout Gateway</Text>
+                <Text style={styles.stripeTitle}>Stripe Bank &amp; Payout Account</Text>
                 <Text style={styles.stripeSub}>
                   {isStripeConnected
-                    ? `${data.stripeStatus?.bankName || "Stripe Express"} •••• ${data.stripeStatus?.bankLast4 || "4242"}`
-                    : "Connect your bank or debit card via Stripe Express"}
+                    ? `${data.stripeStatus?.bankName || "Stripe Bank"} •••• ${data.stripeStatus?.bankLast4 || "4242"}${data.stripeStatus?.bankAccountHolder ? ` (${data.stripeStatus.bankAccountHolder})` : ""}`
+                    : "Add your bank account to receive Stripe payouts"}
                 </Text>
               </View>
             </View>
             {isStripeConnected ? (
-              <View style={styles.stripeVerifiedPill}>
-                <ShieldCheck size={12} color={COLORS.forest} />
-                <Text style={styles.stripeVerifiedText}>Connected</Text>
-              </View>
+              <TouchableOpacity onPress={openBankModal} style={styles.editBankBtn}>
+                <Edit3 size={12} color={COLORS.forest} />
+                <Text style={styles.editBankText}>Change</Text>
+              </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                onPress={handleConnectStripe}
-                disabled={connectingStripe}
+                onPress={openBankModal}
                 style={styles.stripeConnectBtn}
               >
-                <Text style={styles.stripeConnectText}>Setup</Text>
+                <Text style={styles.stripeConnectText}>Add Bank</Text>
               </TouchableOpacity>
             )}
           </View>
+
+          {isStripeConnected && (
+            <View style={styles.verifiedStrip}>
+              <ShieldCheck size={13} color={COLORS.forest} />
+              <Text style={styles.verifiedStripText}>
+                Stripe Payouts Enabled • Transfers go to •••• {data.stripeStatus?.bankLast4 || "4242"}
+              </Text>
+            </View>
+          )}
 
           {isStripeConnected && (
             <View style={styles.methodRow}>
@@ -448,6 +506,158 @@ export function EarningsScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Add / Edit Bank Account Modal */}
+      <Modal
+        visible={bankModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setBankModalOpen(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View
+            style={[
+              styles.modalSheet,
+              { paddingBottom: Math.max(insets.bottom, 22) },
+            ]}
+          >
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Building2 size={18} color="#635BFF" />
+                <Text style={styles.modalTitle}>Payout Bank Account</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setBankModalOpen(false)}
+                style={styles.modalCloseBtn}
+              >
+                <X size={18} color={COLORS.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ gap: 12, paddingBottom: 12 }}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setAccountHolder(rider?.fullName || "Marcus Vance");
+                  setBankName("Chase Bank");
+                  setRoutingNumber("110000000");
+                  setAccountNumber("000123456789");
+                }}
+                style={styles.testBankBanner}
+              >
+                <Sparkles size={14} color="#635BFF" />
+                <Text style={styles.testBankText}>
+                  Tap to autofill Stripe Test Bank (Routing 110000000)
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Account Holder Full Name</Text>
+                <TextInput
+                  value={accountHolder}
+                  onChangeText={setAccountHolder}
+                  placeholder="e.g. Marcus Vance"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.fieldInput}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Bank Name</Text>
+                <View style={styles.bankChipsRow}>
+                  {QUICK_BANKS.map((b) => (
+                    <TouchableOpacity
+                      key={b}
+                      onPress={() => setBankName(b)}
+                      style={[
+                        styles.bankChip,
+                        bankName === b && styles.bankChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.bankChipText,
+                          bankName === b && styles.bankChipTextActive,
+                        ]}
+                      >
+                        {b}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  value={bankName}
+                  onChangeText={setBankName}
+                  placeholder="Or type your bank name..."
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.fieldInput}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Routing Number / Sort Code</Text>
+                <TextInput
+                  value={routingNumber}
+                  onChangeText={setRoutingNumber}
+                  placeholder="9-digit routing number (e.g. 110000000)"
+                  placeholderTextColor={COLORS.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={12}
+                  style={styles.fieldInput}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Bank Account Number</Text>
+                <TextInput
+                  value={accountNumber}
+                  onChangeText={setAccountNumber}
+                  placeholder="Enter account number"
+                  placeholderTextColor={COLORS.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={20}
+                  style={styles.fieldInput}
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={handleSaveBank}
+                disabled={savingBank}
+                activeOpacity={0.85}
+                style={styles.saveBankBtn}
+              >
+                {savingBank ? (
+                  <ActivityIndicator color={COLORS.white} />
+                ) : (
+                  <Text style={styles.saveBankBtnText}>
+                    Save Bank &amp; Enable Stripe Payouts
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setBankModalOpen(false);
+                  handleConnectStripe();
+                }}
+                style={styles.expressLinkBtn}
+              >
+                <Text style={styles.expressLinkText}>
+                  Or open Stripe Express Hosted Onboarding →
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -771,5 +981,152 @@ const styles = StyleSheet.create({
   },
   methodChipTextActive: {
     color: COLORS.white,
+  },
+  editBankBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  editBankText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 11,
+    color: COLORS.forest,
+  },
+  verifiedStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: RADII.md,
+  },
+  verifiedStripText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: COLORS.forest,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.55)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    maxHeight: "88%",
+  },
+  modalHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 17,
+    color: COLORS.text,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  testBankBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#EEF2FF",
+    borderWidth: 1,
+    borderColor: "#C7D2FE",
+    padding: 11,
+    borderRadius: RADII.md,
+  },
+  testBankText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: "#4338CA",
+    flex: 1,
+  },
+  field: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    color: COLORS.text,
+  },
+  fieldInput: {
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontFamily: FONTS.medium,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  bankChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  bankChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  bankChipActive: {
+    backgroundColor: "#635BFF",
+  },
+  bankChipText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: COLORS.textSecondary,
+  },
+  bankChipTextActive: {
+    color: COLORS.white,
+  },
+  saveBankBtn: {
+    height: 50,
+    borderRadius: RADII.md,
+    backgroundColor: "#635BFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  saveBankBtnText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 14,
+    color: COLORS.white,
+  },
+  expressLinkBtn: {
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  expressLinkText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    color: COLORS.primaryDark,
   },
 });

@@ -10,6 +10,7 @@ import {
   logDeliveryTemperature,
   markCourierNotificationsRead,
   requestCourierCashout,
+  saveCourierBankAccount,
   setupCourierStripeConnect,
   toggleCourierOnlineStatus,
   toggleManifestItem,
@@ -151,6 +152,15 @@ export async function POST(req: NextRequest) {
           Number(body.tempCelsius),
           body.note ? String(body.note) : undefined
         );
+        return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
+      }
+      case "save_bank_account": {
+        const res = await saveCourierBankAccount(courierId, {
+          accountHolder: String(body.accountHolder || ""),
+          bankName: String(body.bankName || ""),
+          routingNumber: String(body.routingNumber || ""),
+          accountNumber: String(body.accountNumber || ""),
+        });
         return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
       }
       case "setup_stripe": {

@@ -15,6 +15,7 @@ export interface CourierProfileDTO {
   stripePayoutsEnabled: boolean;
   bankLast4: string | null;
   bankName: string | null;
+  bankAccountHolder: string | null;
 }
 
 export interface TempLogEntry {
@@ -126,7 +127,7 @@ export async function verifyCourierProfile(admin: SupabaseClient, courierId: str
   if (!courierId) return { ok: false as const, error: "Missing user ID." };
   const { data, error } = await admin
     .from("profiles")
-    .select("id, role, full_name, email, phone, vehicle, equipment, is_online, status, stripe_account_id, stripe_payouts_enabled, bank_last4, bank_name")
+    .select("id, role, full_name, email, phone, vehicle, equipment, is_online, status, stripe_account_id, stripe_payouts_enabled, bank_last4, bank_name, bank_account_holder")
     .eq("id", courierId)
     .maybeSingle();
 
@@ -152,6 +153,7 @@ export async function verifyCourierProfile(admin: SupabaseClient, courierId: str
       stripePayoutsEnabled: Boolean(data.stripe_payouts_enabled),
       bankLast4: data.bank_last4 || null,
       bankName: data.bank_name || null,
+      bankAccountHolder: data.bank_account_holder || null,
     } satisfies CourierProfileDTO,
   };
 }

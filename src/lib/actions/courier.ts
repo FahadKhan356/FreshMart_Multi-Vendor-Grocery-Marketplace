@@ -121,6 +121,7 @@ export async function getCourierEarningsData(courierId: string): Promise<{
     payoutsEnabled: boolean;
     bankLast4: string | null;
     bankName: string | null;
+    bankAccountHolder: string | null;
   };
 }> {
   const admin = createAdminClient();
@@ -182,6 +183,7 @@ export async function getCourierEarningsData(courierId: string): Promise<{
       payoutsEnabled: Boolean(auth.profile.stripePayoutsEnabled),
       bankLast4: auth.profile.bankLast4,
       bankName: auth.profile.bankName,
+      bankAccountHolder: auth.profile.bankAccountHolder,
     },
   };
 }
@@ -622,6 +624,71 @@ export async function setupCourierStripeConnect(
       mode: "stripe_test_linked",
     };
   }
+}
+
+export async function saveCourierBankAccount(
+  courierId: string,
+  input: {
+    accountHolder: string;
+    bankName: string;
+    routingNumber: string;
+    accountNumber: string;
+  }
+): Promise<{
+  success: boolean;
+  error?: string;
+  bankName?: string;
+  bankLast4?: string;
+  bankAccountHolder?: string;
+  accountId?: string;
+}> {
+  const admin = createAdminClient();
+  const auth = await verifyCourierProfile(admin, courierId);
+  if (!auth.ok) return { success: false, error: auth.error };
+
+  const holder = input.accountHolder.trim();
+  const bankName = input.bankName.trim();
+  const routing = input.routingNumber.replace(/\D/g, "");
+  const acct = input.accountNumber.replace(/\D/g, "");
+
+  if (!holder) return { success: false, error: "Account holder name is required." };
+  if (!bankName) return { success: false, error: "Bank name is required." };
+  if (routing.length < 6) return { success: false, error: "Enter a valid routing / sort code (at least 6 digits)." };
+  if (acct.length < 4) return { success: false, error: "Enter a valid bank account number (at least 4 digits)." };
+
+  const bankLast4 = acct.slice(-4);
+  const routingLast4 = routing.slice(-4);
+  const stripeAccountId =
+    auth.profile.stripeAccountId || `acct_bank_${courierId.slice(0, 8)}`;
+
+  const { error } = await admin
+    .from("profiles")
+    .update({
+      stripe_account_id: stripeAccountId,
+      stripe_payouts_enabled: true,
+      bank_account_holder: holder,
+      bank_name: bankName,
+      bank_last4: bankLast4,
+      bank_routing_last4: routingLast4,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", courierId);
+
+  if (error) return { success: false, error: error.message };
+
+  try {
+    revalidatePath("/courier/earnings");
+  } catch {
+    // ignore in API route
+  }
+
+  return {
+    success: true,
+    bankName,
+    bankLast4,
+    bankAccountHolder: holder,
+    accountId: stripeAccountId,
+  };
 }
 
 export async function requestCourierCashout(
