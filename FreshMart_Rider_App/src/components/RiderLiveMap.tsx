@@ -110,8 +110,11 @@ function buildInteractiveLeafletHtml(init: {
     var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([${init.riderLat}, ${init.riderLng}], 14);
 
     var layers = {
-      street: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }),
-      dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }),
+      street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+      dark: L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 })
+      ]),
       satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
     };
     var currentLayer = layers.street.addTo(map);
@@ -382,7 +385,7 @@ export function RiderLiveMap({
       <WebView
         ref={webRef}
         originWhitelist={["*"]}
-        source={{ html }}
+        source={{ html, baseUrl: "https://freshmart.local" }}
         style={styles.webview}
         onLoadEnd={() => setMapReady(true)}
         onMessage={handleMessage}
@@ -451,15 +454,17 @@ export function RiderLiveMap({
           <Route size={16} color={COLORS.text} />
         </TouchableOpacity>
 
-        <View style={styles.zoomGroup}>
-          <TouchableOpacity onPress={() => handleZoom(1)} style={styles.zoomBtn}>
-            <Plus size={15} color={COLORS.text} />
-          </TouchableOpacity>
-          <View style={styles.zoomDivider} />
-          <TouchableOpacity onPress={() => handleZoom(-1)} style={styles.zoomBtn}>
-            <Minus size={15} color={COLORS.text} />
-          </TouchableOpacity>
-        </View>
+        {isFullscreen && (
+          <View style={styles.zoomGroup}>
+            <TouchableOpacity onPress={() => handleZoom(1)} style={styles.zoomBtn}>
+              <Plus size={15} color={COLORS.text} />
+            </TouchableOpacity>
+            <View style={styles.zoomDivider} />
+            <TouchableOpacity onPress={() => handleZoom(-1)} style={styles.zoomBtn}>
+              <Minus size={15} color={COLORS.text} />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       {/* Bottom Quick Action Bar on Map */}
