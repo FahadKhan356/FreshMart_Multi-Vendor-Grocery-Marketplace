@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
+import { OpenSourceLiveMap } from "@/components/shared/OpenSourceLiveMap";
 import {
   getCustomerOrdersWithTracking,
   getCustomerAddresses,
@@ -43,6 +44,8 @@ import {
   Loader2,
   ShoppingBasket,
   X,
+  Bike,
+  Phone,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 
@@ -260,6 +263,50 @@ function AccountContent() {
   );
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
+  // Live Rider GPS Tracking state for active order
+  const [liveTrack, setLiveTrack] = useState<{
+    status: string;
+    storeName: string;
+    riderName: string;
+    riderPhone: string;
+    riderVehicle: string;
+    pickupLat: number;
+    pickupLng: number;
+    dropoffLat: number;
+    dropoffLng: number;
+    riderLat: number | null;
+    riderLng: number | null;
+    riderHeading: number;
+    riderSpeedKmh: number;
+    bagTempCelsius: number;
+    lastLocationAt: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!activeOrder?.id) {
+      setLiveTrack(null);
+      return;
+    }
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/mobile/courier?view=track&orderId=${activeOrder.id}`);
+        const data = await res.json();
+        if (!cancelled && data?.success && data.tracking) {
+          setLiveTrack(data.tracking);
+        }
+      } catch {
+        // ignore transient errors
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [activeOrder?.id]);
+
   return (
     <main className="min-h-screen bg-slate-50 py-10">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6">
@@ -399,6 +446,49 @@ function AccountContent() {
                         />
                       </div>
                     </div>
+
+                    {/* Live Rider GPS Map & Courier Card */}
+                    {liveTrack && (
+                      <div className="mt-6 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10 text-xs">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                              <Bike className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <p className="font-bold text-white">
+                                {liveTrack.riderName} • <span className="text-emerald-300 uppercase">{liveTrack.status.replace(/_/g, " ")}</span>
+                              </p>
+                              <p className="text-[11px] text-slate-300">
+                                {liveTrack.riderVehicle} • {Math.round(liveTrack.riderSpeedKmh)} km/h • Cold Bag {liveTrack.bagTempCelsius.toFixed(1)}°C
+                              </p>
+                            </div>
+                          </div>
+                          {liveTrack.riderPhone && (
+                            <a
+                              href={`tel:${liveTrack.riderPhone.replace(/[^\d+]/g, "")}`}
+                              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                              <span>Call Rider</span>
+                            </a>
+                          )}
+                        </div>
+
+                        <OpenSourceLiveMap
+                          pickupLat={liveTrack.pickupLat}
+                          pickupLng={liveTrack.pickupLng}
+                          dropoffLat={liveTrack.dropoffLat}
+                          dropoffLng={liveTrack.dropoffLng}
+                          riderLat={liveTrack.riderLat ?? liveTrack.pickupLat}
+                          riderLng={liveTrack.riderLng ?? liveTrack.pickupLng}
+                          riderHeading={liveTrack.riderHeading}
+                          storeName={liveTrack.storeName}
+                          customerName={user?.fullName || "Your Address"}
+                          height={280}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 

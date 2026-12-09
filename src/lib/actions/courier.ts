@@ -922,7 +922,7 @@ export async function getDeliveryLiveTracking(opts: {
       vendor_orders (
         order_id,
         stores ( name, address, lat, lng ),
-        orders ( order_number )
+        orders ( order_number, order_status )
       )
     `)
     .order("created_at", { ascending: false })
@@ -949,6 +949,16 @@ export async function getDeliveryLiveTracking(opts: {
     return { success: false, error: error?.message || "Delivery not found." };
   }
 
+  let riderProfile: any = null;
+  if (data.courier_id) {
+    const { data: rp } = await admin
+      .from("profiles")
+      .select("full_name, phone, vehicle")
+      .eq("id", data.courier_id)
+      .maybeSingle();
+    riderProfile = rp;
+  }
+
   const vo: any = data.vendor_orders || {};
   const store: any = vo.stores || {};
   const order: any = vo.orders || {};
@@ -958,8 +968,12 @@ export async function getDeliveryLiveTracking(opts: {
     tracking: {
       deliveryId: data.id,
       orderNumber: order.order_number || "FM-ORDER",
+      orderStatus: order.order_status || data.status,
       storeName: store.name || "Partner Store",
       status: data.status,
+      riderName: riderProfile?.full_name || "FreshMart Rider",
+      riderPhone: riderProfile?.phone || "",
+      riderVehicle: riderProfile?.vehicle || "Eco E-Bike",
       pickupAddress: data.pickup_address || store.address || "",
       dropoffAddress: data.dropoff_address || "",
       pickupLat: Number(data.pickup_lat ?? store.lat ?? 40.6845),
