@@ -946,7 +946,64 @@ export async function getDeliveryLiveTracking(opts: {
 
   const { data, error } = await query.maybeSingle();
   if (error || !data) {
-    return { success: false, error: error?.message || "Delivery not found." };
+    // If order exists but no rider has accepted a delivery yet, still return store -> customer map coordinates!
+    if (opts.orderId) {
+      const { data: ord } = await admin
+        .from("orders")
+        .select(`
+          id,
+          order_number,
+          order_status,
+          shipping_address,
+          vendor_orders (
+            id,
+            status,
+            stores ( name, address, lat, lng )
+          )
+        `)
+        .eq("id", opts.orderId)
+        .maybeSingle();
+
+      if (ord) {
+        const firstVo: any = Array.isArray((ord as any).vendor_orders)
+          ? (ord as any).vendor_orders[0]
+          : null;
+        const st: any = firstVo?.stores || {};
+        const ship: any = (ord as any).shipping_address || {};
+        const pLat = Number(st.lat ?? 40.6845);
+        const pLng = Number(st.lng ?? -73.9565);
+        const dLat = Number(ship.lat ?? 40.6718);
+        const dLng = Number(ship.lng ?? -73.9362);
+
+        return {
+          success: true,
+          tracking: {
+            deliveryId: `pending-${ord.id}`,
+            orderNumber: (ord as any).order_number || "FM-ORDER",
+            orderStatus: (ord as any).order_status || "preparing",
+            storeName: st.name || "FreshMart Partner Store",
+            status: firstVo?.status === "ready" ? "ready_for_pickup" : "preparing",
+            riderAssigned: false,
+            riderName: "Assigning nearby rider...",
+            riderPhone: "",
+            riderVehicle: "Waiting for rider pickup",
+            pickupAddress: st.address || "Store Pickup",
+            dropoffAddress: formatShippingAddress(ship),
+            pickupLat: pLat,
+            pickupLng: pLng,
+            dropoffLat: dLat,
+            dropoffLng: dLng,
+            riderLat: pLat,
+            riderLng: pLng,
+            riderHeading: 0,
+            riderSpeedKmh: 0,
+            bagTempCelsius: 3.4,
+            lastLocationAt: null,
+          },
+        };
+      }
+    }
+    return { success: false, error: error?.message || "Order tracking is not ready yet." };
   }
 
   let riderProfile: any = null;
