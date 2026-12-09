@@ -105,7 +105,16 @@ export interface RiderPayout {
   amount: number;
   method: string;
   status: string;
+  stripeTransferId?: string | null;
   createdAt: string;
+}
+
+export interface StripePayoutStatus {
+  connected: boolean;
+  accountId: string | null;
+  payoutsEnabled: boolean;
+  bankLast4: string | null;
+  bankName: string | null;
 }
 
 export interface EarningsPayload {
@@ -119,4 +128,5 @@ export interface EarningsPayload {
   dailyTotals: DailyEarnings[];
   completedDeliveries: RiderDelivery[];
   payouts: RiderPayout[];
+  stripeStatus?: StripePayoutStatus;
 }

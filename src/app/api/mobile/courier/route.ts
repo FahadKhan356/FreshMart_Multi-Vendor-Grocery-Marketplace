@@ -10,6 +10,7 @@ import {
   logDeliveryTemperature,
   markCourierNotificationsRead,
   requestCourierCashout,
+  setupCourierStripeConnect,
   toggleCourierOnlineStatus,
   toggleManifestItem,
   updateCourierLocation,
@@ -152,8 +153,18 @@ export async function POST(req: NextRequest) {
         );
         return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
       }
+      case "setup_stripe": {
+        const origin = req.headers.get("origin") || new URL(req.url).origin;
+        const res = await setupCourierStripeConnect(
+          courierId,
+          body.returnUrl ? String(body.returnUrl) : origin
+        );
+        return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
+      }
       case "cashout": {
-        const res = await requestCourierCashout(courierId);
+        const method =
+          body.payoutMethod === "stripe_instant" ? "stripe_instant" : "stripe_standard";
+        const res = await requestCourierCashout(courierId, method);
         return NextResponse.json(res, { status: res.success ? 200 : 400, headers: CORS_HEADERS });
       }
       case "update_profile": {

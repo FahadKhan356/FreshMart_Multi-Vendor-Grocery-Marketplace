@@ -11,6 +11,10 @@ export interface CourierProfileDTO {
   equipment: string;
   isOnline: boolean;
   status: string;
+  stripeAccountId: string | null;
+  stripePayoutsEnabled: boolean;
+  bankLast4: string | null;
+  bankName: string | null;
 }
 
 export interface TempLogEntry {
@@ -107,6 +111,7 @@ export interface CourierPayoutDTO {
   amount: number;
   method: string;
   status: string;
+  stripeTransferId: string | null;
   createdAt: string;
 }
 
@@ -121,7 +126,7 @@ export async function verifyCourierProfile(admin: SupabaseClient, courierId: str
   if (!courierId) return { ok: false as const, error: "Missing user ID." };
   const { data, error } = await admin
     .from("profiles")
-    .select("id, role, full_name, email, phone, vehicle, equipment, is_online, status")
+    .select("id, role, full_name, email, phone, vehicle, equipment, is_online, status, stripe_account_id, stripe_payouts_enabled, bank_last4, bank_name")
     .eq("id", courierId)
     .maybeSingle();
 
@@ -143,6 +148,10 @@ export async function verifyCourierProfile(admin: SupabaseClient, courierId: str
       equipment: data.equipment || "Thermal Cold-Chain Box (40L)",
       isOnline: Boolean(data.is_online),
       status: data.status || "active",
+      stripeAccountId: data.stripe_account_id || null,
+      stripePayoutsEnabled: Boolean(data.stripe_payouts_enabled),
+      bankLast4: data.bank_last4 || null,
+      bankName: data.bank_name || null,
     } satisfies CourierProfileDTO,
   };
 }
@@ -370,8 +379,9 @@ export async function fetchCourierPayouts(
       id: row.id,
       payoutNumber: details.payout_number || `ACH-${row.id.slice(0, 6).toUpperCase()}`,
       amount: Number(details.amount || 0),
-      method: details.method || "Free ACH",
+      method: details.method || "Stripe Express ACH",
       status: details.status || "completed",
+      stripeTransferId: details.stripe_transfer_id || null,
       createdAt: row.created_at,
     };
   });

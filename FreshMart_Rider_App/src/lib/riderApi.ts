@@ -192,10 +192,34 @@ export async function recordBagTemperature(
   });
 }
 
-export async function triggerRiderCashout(courierId: string) {
-  return apiPost<{ amount?: number; payoutNumber?: string }>({
+export async function setupRiderStripeConnect(courierId: string) {
+  return apiPost<{
+    onboardingUrl?: string | null;
+    accountId?: string;
+    payoutsEnabled?: boolean;
+    bankLast4?: string;
+    bankName?: string;
+    mode?: string;
+  }>({
+    action: "setup_stripe",
+    courierId,
+  });
+}
+
+export async function triggerRiderCashout(
+  courierId: string,
+  payoutMethod: "stripe_standard" | "stripe_instant" = "stripe_standard"
+) {
+  return apiPost<{
+    amount?: number;
+    netAmount?: number;
+    payoutNumber?: string;
+    method?: string;
+    stripeTransferId?: string | null;
+  }>({
     action: "cashout",
     courierId,
+    payoutMethod,
   });
 }
 

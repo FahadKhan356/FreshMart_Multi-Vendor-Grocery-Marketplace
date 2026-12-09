@@ -1,0 +1,5 @@
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS stripe_account_id TEXT,
+  ADD COLUMN IF NOT EXISTS stripe_payouts_enabled BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS bank_last4 TEXT,
+  ADD COLUMN IF NOT EXISTS bank_name TEXT;
