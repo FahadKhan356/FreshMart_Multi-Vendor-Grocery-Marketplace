@@ -180,6 +180,11 @@ export function CheckoutScreen({ navigation }: Props) {
       setEditingAddress(true);
       return;
     }
+    if (address.zipCode.trim().length < 4) {
+      setErrorMessage("Please enter a valid ZIP / Postal code (at least 4 characters, e.g. 11201).");
+      setEditingAddress(true);
+      return;
+    }
 
     setSubmitting(true);
     setErrorMessage(null);
@@ -220,7 +225,18 @@ export function CheckoutScreen({ navigation }: Props) {
         mode: result.mode || paymentMethod,
       });
     } catch (err: any) {
-      setErrorMessage(err?.message || "Failed to place order. Please check your connection.");
+      let msg = err?.message || "Failed to place order. Please check your connection.";
+      if (typeof msg === "string" && msg.trim().startsWith("[")) {
+        try {
+          const parsed = JSON.parse(msg);
+          if (Array.isArray(parsed) && parsed[0]?.message) {
+            msg = parsed.map((i: any) => i.message).filter(Boolean).join(" • ");
+          }
+        } catch {
+          // keep original
+        }
+      }
+      setErrorMessage(msg);
     } finally {
       setSubmitting(false);
     }

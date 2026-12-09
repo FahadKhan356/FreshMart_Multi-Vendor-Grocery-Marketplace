@@ -266,6 +266,10 @@ export async function createMultiVendorOrder(rawInput: CheckoutOrderInput): Prom
     };
   } catch (err: any) {
     console.error("createMultiVendorOrder exception:", err);
+    if (Array.isArray(err?.issues) && err.issues.length > 0) {
+      const msg = err.issues.map((i: any) => i.message).filter(Boolean).join(" • ");
+      return { success: false, error: msg || "Please check your checkout details." };
+    }
     return { success: false, error: err.message || "Failed to process multi-vendor checkout." };
   }
 }
