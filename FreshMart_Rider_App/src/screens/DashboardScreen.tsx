@@ -9,8 +9,9 @@ import {
   ActivityIndicator,
   Linking,
   Alert,
+  Modal,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import {
@@ -25,6 +26,11 @@ import {
   Thermometer,
   Radio,
   Bike,
+  ChevronRight,
+  X,
+  CheckSquare,
+  Square,
+  ShoppingBag,
 } from "lucide-react-native";
 import { COLORS, FONTS, RADII, SHADOWS, formatMoney } from "../theme/theme";
 import { useRiderAuthStore } from "../store/riderAuthStore";
@@ -33,6 +39,7 @@ import {
   advanceDeliveryStage,
   fetchRiderDashboard,
   setRiderOnlineStatus,
+  toggleChecklistItem,
 } from "../lib/riderApi";
 import type { AvailablePickup, RiderDelivery } from "../types";
 
@@ -45,6 +52,7 @@ const STATUS_STYLE: Record<string, { label: string; bg: string; fg: string }> = 
 
 export function DashboardScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const rider = useRiderAuthStore((s) => s.rider);
   const setProfile = useRiderAuthStore((s) => s.setProfile);
   const setActiveDeliveries = useRiderAuthStore((s) => s.setActiveDeliveries);
@@ -52,6 +60,7 @@ export function DashboardScreen() {
   const [assigned, setAssigned] = useState<RiderDelivery[]>([]);
   const [available, setAvailable] = useState<AvailablePickup[]>([]);
   const [completed, setCompleted] = useState<RiderDelivery[]>([]);
+  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -147,6 +156,26 @@ export function DashboardScreen() {
     const clean = phone.replace(/[^\d+]/g, "");
     if (clean) Linking.openURL(`tel:${clean}`).catch(() => {});
   };
+
+  const handleToggleItem = async (deliveryId: string, itemId: string) => {
+    if (!rider?.id) return;
+    Haptics.selectionAsync().catch(() => {});
+    setAssigned((prev) =>
+      prev.map((d) =>
+        d.id !== deliveryId
+          ? d
+          : {
+              ...d,
+              items: d.items.map((it) =>
+                it.id === itemId ? { ...it, checked: !it.checked } : it
+              ),
+            }
+      )
+    );
+    await toggleChecklistItem(rider.id, deliveryId, itemId);
+  };
+
+  const selectedDelivery = assigned.find((d) => d.id === selectedDeliveryId) || null;
 
   const isOnline = Boolean(rider?.isOnline);
   const firstName = rider?.fullName?.split(" ")[0] || "Rider";
@@ -261,64 +290,89 @@ export function DashboardScreen() {
 
                 return (
                   <View key={del.id} style={[styles.jobCard, SHADOWS.card]}>
-                    {/* Top Row */}
-                    <View style={styles.jobHeader}>
-                      <View>
-                        <Text style={styles.orderNum}>#{del.orderNumber}</Text>
-                        <Text style={styles.windowText}>
-                          {del.deliveryWindow || "30-Min Express"}
-                        </Text>
+                    {/* Tappable Order Summary & Stops — Opens Full Order Details Modal */}
+                    <TouchableOpacity
+                      activeOpacity={0.82}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setSelectedDeliveryId(del.id);
+                      }}
+                      style={{ gap: 12 }}
+                    >
+                      {/* Top Row */}
+                      <View style={styles.jobHeader}>
+                        <View>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Text style={styles.orderNum}>#{del.orderNumber}</Text>
+                            <View style={styles.itemsCountPill}>
+                              <ShoppingBag size={10} color={COLORS.forest} />
+                              <Text style={styles.itemsCountText}>
+                                {del.items.length} {del.items.length === 1 ? "item" : "items"}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={styles.windowText}>
+                            {del.deliveryWindow || "30-Min Express"}
+                          </Text>
+                        </View>
+                        <View style={styles.pillRow}>
+                          <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
+                            <Text style={[styles.statusPillText, { color: st.fg }]}>{st.label}</Text>
+                          </View>
+                          <View style={styles.tempPill}>
+                            <Thermometer size={11} color={COLORS.blue} />
+                            <Text style={styles.tempPillText}>{del.bagTempCelsius.toFixed(1)}°C</Text>
+                          </View>
+                        </View>
                       </View>
-                      <View style={styles.pillRow}>
-                        <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
-                          <Text style={[styles.statusPillText, { color: st.fg }]}>{st.label}</Text>
-                        </View>
-                        <View style={styles.tempPill}>
-                          <Thermometer size={11} color={COLORS.blue} />
-                          <Text style={styles.tempPillText}>{del.bagTempCelsius.toFixed(1)}°C</Text>
-                        </View>
-                      </View>
-                    </View>
 
-                    {/* Route Stops */}
-                    <View style={styles.stopsBox}>
-                      <View style={styles.stopRow}>
-                        <View style={[styles.stopIcon, { backgroundColor: COLORS.amberLight }]}>
-                          <Store size={14} color={COLORS.amberDark} />
-                        </View>
-                        <View style={styles.stopTextWrap}>
-                          <Text style={styles.stopLabel}>PICKUP</Text>
-                          <Text style={styles.stopMain} numberOfLines={1}>
-                            {del.storeName}
-                          </Text>
-                          <Text style={styles.stopSub} numberOfLines={1}>
-                            {del.pickupAddress}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.stopDivider} />
-
-                      <View style={styles.stopRow}>
-                        <View style={[styles.stopIcon, { backgroundColor: COLORS.primaryLight }]}>
-                          <MapPin size={14} color={COLORS.primary} />
-                        </View>
-                        <View style={styles.stopTextWrap}>
-                          <Text style={styles.stopLabel}>DROPOFF</Text>
-                          <Text style={styles.stopMain} numberOfLines={1}>
-                            {del.customerName}
-                          </Text>
-                          <Text style={styles.stopSub} numberOfLines={2}>
-                            {del.dropoffAddress}
-                          </Text>
-                          {del.deliveryInstructions ? (
-                            <Text style={styles.noteText} numberOfLines={2}>
-                              Note: {del.deliveryInstructions}
+                      {/* Route Stops */}
+                      <View style={styles.stopsBox}>
+                        <View style={styles.stopRow}>
+                          <View style={[styles.stopIcon, { backgroundColor: COLORS.amberLight }]}>
+                            <Store size={14} color={COLORS.amberDark} />
+                          </View>
+                          <View style={styles.stopTextWrap}>
+                            <Text style={styles.stopLabel}>PICKUP</Text>
+                            <Text style={styles.stopMain} numberOfLines={1}>
+                              {del.storeName}
                             </Text>
-                          ) : null}
+                            <Text style={styles.stopSub} numberOfLines={1}>
+                              {del.pickupAddress}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.stopDivider} />
+
+                        <View style={styles.stopRow}>
+                          <View style={[styles.stopIcon, { backgroundColor: COLORS.primaryLight }]}>
+                            <MapPin size={14} color={COLORS.primary} />
+                          </View>
+                          <View style={styles.stopTextWrap}>
+                            <Text style={styles.stopLabel}>DROPOFF</Text>
+                            <Text style={styles.stopMain} numberOfLines={1}>
+                              {del.customerName}
+                            </Text>
+                            <Text style={styles.stopSub} numberOfLines={2}>
+                              {del.dropoffAddress}
+                            </Text>
+                            {del.deliveryInstructions ? (
+                              <Text style={styles.noteText} numberOfLines={2}>
+                                Note: {del.deliveryInstructions}
+                              </Text>
+                            ) : null}
+                          </View>
                         </View>
                       </View>
-                    </View>
+
+                      <View style={styles.detailsHintRow}>
+                        <Text style={styles.detailsHintText}>
+                          Tap to view full order items &amp; pickup details
+                        </Text>
+                        <ChevronRight size={14} color={COLORS.primary} />
+                      </View>
+                    </TouchableOpacity>
 
                     {/* Payout + Quick Actions */}
                     <View style={styles.payoutRow}>
@@ -508,6 +562,217 @@ export function DashboardScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Order Details Modal Sheet */}
+      <Modal
+        visible={Boolean(selectedDelivery)}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSelectedDeliveryId(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View
+            style={[
+              styles.modalSheet,
+              { paddingBottom: Math.max(insets.bottom, 20) },
+            ]}
+          >
+            {selectedDelivery && (
+              <>
+                <View style={styles.modalHandle} />
+                <View style={styles.modalHeader}>
+                  <View>
+                    <Text style={styles.modalTitle}>Order #{selectedDelivery.orderNumber}</Text>
+                    <Text style={styles.modalSub}>
+                      {selectedDelivery.deliveryWindow || "30-Min Express"} • Cold Bag{" "}
+                      {selectedDelivery.bagTempCelsius.toFixed(1)}°C
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setSelectedDeliveryId(null)}
+                    style={styles.modalCloseBtn}
+                  >
+                    <X size={18} color={COLORS.text} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
+                >
+                  {/* Locations */}
+                  <View style={styles.stopsBox}>
+                    <View style={styles.stopRow}>
+                      <View style={[styles.stopIcon, { backgroundColor: COLORS.amberLight }]}>
+                        <Store size={14} color={COLORS.amberDark} />
+                      </View>
+                      <View style={styles.stopTextWrap}>
+                        <Text style={styles.stopLabel}>PICKUP LOCATION</Text>
+                        <Text style={styles.stopMain}>{selectedDelivery.storeName}</Text>
+                        <Text style={styles.stopSub}>{selectedDelivery.pickupAddress}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.stopDivider} />
+
+                    <View style={styles.stopRow}>
+                      <View style={[styles.stopIcon, { backgroundColor: COLORS.primaryLight }]}>
+                        <MapPin size={14} color={COLORS.primary} />
+                      </View>
+                      <View style={styles.stopTextWrap}>
+                        <Text style={styles.stopLabel}>CUSTOMER DROPOFF</Text>
+                        <Text style={styles.stopMain}>{selectedDelivery.customerName}</Text>
+                        <Text style={styles.stopSub}>{selectedDelivery.dropoffAddress}</Text>
+                        {selectedDelivery.customerPhone ? (
+                          <Text style={styles.stopSub}>Phone: {selectedDelivery.customerPhone}</Text>
+                        ) : null}
+                        {selectedDelivery.deliveryInstructions ? (
+                          <Text style={styles.noteText}>
+                            Instructions: {selectedDelivery.deliveryInstructions}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Order Items Manifest */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <Text style={styles.modalSectionTitle}>
+                        Order Items ({selectedDelivery.items.length})
+                      </Text>
+                      <Text style={styles.modalCheckedCount}>
+                        {selectedDelivery.items.filter((i) => i.checked).length}/
+                        {selectedDelivery.items.length} verified
+                      </Text>
+                    </View>
+
+                    {selectedDelivery.items.length === 0 ? (
+                      <Text style={styles.emptySub}>No item list attached to this order.</Text>
+                    ) : (
+                      selectedDelivery.items.map((item) => (
+                        <TouchableOpacity
+                          key={item.id}
+                          onPress={() => handleToggleItem(selectedDelivery.id, item.id)}
+                          activeOpacity={0.75}
+                          style={styles.modalItemRow}
+                        >
+                          {item.checked ? (
+                            <CheckSquare size={20} color={COLORS.primary} />
+                          ) : (
+                            <Square size={20} color={COLORS.textMuted} />
+                          )}
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.modalItemName,
+                                item.checked && {
+                                  textDecorationLine: "line-through",
+                                  color: COLORS.textMuted,
+                                },
+                              ]}
+                            >
+                              {item.name}
+                            </Text>
+                            <Text style={styles.modalItemSub}>
+                              Qty {item.quantity} • {item.unit}
+                            </Text>
+                          </View>
+                          <Text style={styles.modalItemPrice}>
+                            {formatMoney(item.totalPrice || item.price * item.quantity)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))
+                    )}
+                  </View>
+
+                  {/* Earnings Breakdown */}
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalSectionTitle}>Trip Payout Breakdown</Text>
+                    <View style={styles.breakdownRow}>
+                      <Text style={styles.breakdownLabel}>Base Delivery Fee</Text>
+                      <Text style={styles.breakdownVal}>
+                        {formatMoney(selectedDelivery.courierFee)}
+                      </Text>
+                    </View>
+                    <View style={styles.breakdownRow}>
+                      <Text style={styles.breakdownLabel}>Customer Tip</Text>
+                      <Text style={[styles.breakdownVal, { color: COLORS.primary }]}>
+                        +{formatMoney(selectedDelivery.tipAmount)}
+                      </Text>
+                    </View>
+                    <View style={[styles.breakdownRow, styles.breakdownTotalRow]}>
+                      <Text style={styles.breakdownTotalLabel}>Total Earnings</Text>
+                      <Text style={styles.breakdownTotalVal}>
+                        {formatMoney(selectedDelivery.courierFee + selectedDelivery.tipAmount)}
+                      </Text>
+                    </View>
+                  </View>
+                </ScrollView>
+
+                {/* Modal Footer Actions */}
+                <View style={styles.modalFooter}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const id = selectedDelivery.id;
+                      setSelectedDeliveryId(null);
+                      navigation.navigate("Route", { deliveryId: id });
+                    }}
+                    style={styles.modalMapBtn}
+                  >
+                    <Navigation size={16} color={COLORS.amber} />
+                    <Text style={styles.modalMapBtnText}>Open Live Map</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={async () => {
+                      const next =
+                        selectedDelivery.status === "assigned"
+                          ? "picked_up"
+                          : selectedDelivery.status === "picked_up"
+                          ? "in_transit"
+                          : "delivered";
+                      await handleAdvance(selectedDelivery, next);
+                      if (next === "delivered") setSelectedDeliveryId(null);
+                    }}
+                    disabled={busyId === selectedDelivery.id}
+                    style={[
+                      styles.modalPrimaryBtn,
+                      {
+                        backgroundColor:
+                          selectedDelivery.status === "assigned"
+                            ? COLORS.amber
+                            : selectedDelivery.status === "picked_up"
+                            ? COLORS.blue
+                            : COLORS.primary,
+                      },
+                    ]}
+                  >
+                    {busyId === selectedDelivery.id ? (
+                      <ActivityIndicator
+                        color={selectedDelivery.status === "assigned" ? COLORS.text : COLORS.white}
+                      />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.modalPrimaryBtnText,
+                          selectedDelivery.status === "assigned" && { color: COLORS.text },
+                        ]}
+                      >
+                        {selectedDelivery.status === "assigned"
+                          ? "Mark Picked Up"
+                          : selectedDelivery.status === "picked_up"
+                          ? "Start Delivery"
+                          : "Confirm Delivered"}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -951,5 +1216,185 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extrabold,
     fontSize: 14,
     color: COLORS.primary,
+  },
+  itemsCountPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADII.pill,
+  },
+  itemsCountText: {
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    color: COLORS.forest,
+  },
+  detailsHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.primarySoft,
+  },
+  detailsHintText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: COLORS.primaryDark,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.55)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    maxHeight: "88%",
+  },
+  modalHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 18,
+    color: COLORS.text,
+  },
+  modalSub: {
+    fontFamily: FONTS.semibold,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSection: {
+    backgroundColor: COLORS.canvas,
+    borderRadius: RADII.lg,
+    padding: 14,
+    gap: 10,
+  },
+  modalSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalSectionTitle: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  modalCheckedCount: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    color: COLORS.primaryDark,
+  },
+  modalItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 6,
+  },
+  modalItemName: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  modalItemSub: {
+    fontFamily: FONTS.medium,
+    fontSize: 11,
+    color: COLORS.textSecondary,
+  },
+  modalItemPrice: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  breakdownRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  breakdownLabel: {
+    fontFamily: FONTS.medium,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  breakdownVal: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  breakdownTotalRow: {
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  breakdownTotalLabel: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  breakdownTotalVal: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 16,
+    color: COLORS.forest,
+  },
+  modalFooter: {
+    flexDirection: "row",
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderLight,
+  },
+  modalMapBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: COLORS.text,
+    paddingHorizontal: 14,
+    height: 48,
+    borderRadius: RADII.md,
+  },
+  modalMapBtnText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 13,
+    color: COLORS.white,
+  },
+  modalPrimaryBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: RADII.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalPrimaryBtnText: {
+    fontFamily: FONTS.extrabold,
+    fontSize: 14,
+    color: COLORS.white,
   },
 });
